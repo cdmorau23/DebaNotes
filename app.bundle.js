@@ -1732,7 +1732,7 @@ function updateDock() {
   byId("previous").disabled = !cameraFocus && view !== "comparacion" && index === 0;
   byId("next").disabled = !cameraFocus && view !== "comparacion" && index === speakers.length - 1;
   byId("overview").disabled = view === generalView;
-  byId("sidebar-overview").disabled = view === generalView;
+  byId("rail-overview").disabled = view === generalView;
   const comparisonIndex = view === "comparacion" ? comparisons.indexOf(currentPair) : -1;
   byId("comparison-up").disabled = comparisonIndex <= 0;
   byId("comparison-down").disabled = comparisons.length === 0 || (comparisonIndex >= 0 && comparisonIndex >= comparisons.length - 1);
@@ -3897,9 +3897,8 @@ function applyStaticLanguage() {
   attr(".dock", "aria-label", "Navegación de discursos en orden de intervención", "Speech navigation in speaking order");
   attr("#overview", "title", "Vista general (Esc)", "Overview (Esc)");
   attr("#overview", "aria-label", "Volver a vista general", "Back to overview");
-  attr("#sidebar-overview", "aria-label", "Volver a vista general", "Back to overview");
-  attr("#sidebar-overview", "title", "Volver a vista general", "Back to overview");
-  txt("#sidebar-overview .sidebar-overview-text", "Vista general", "Overview");
+  attr("#rail-overview", "aria-label", "Volver a vista general", "Back to overview");
+  attr("#rail-overview", "title", "Volver a vista general", "Back to overview");
   attr("#comparison-up", "aria-label", "Comparativa anterior", "Previous comparison");
   attr("#comparison-up", "title", "Comparativa anterior", "Previous comparison");
   attr("#comparison-down", "aria-label", "Comparativa siguiente", "Next comparison");
@@ -4136,7 +4135,7 @@ for (const id of ["motion-remove", "motion-full-remove"]) {
 }
 byId("dialog-rank-auto").addEventListener("click", rankByScores);
 byId("overview").addEventListener("click", showGeneral);
-byId("sidebar-overview").addEventListener("click", showGeneral);
+byId("rail-overview").addEventListener("click", showGeneral);
 byId("comparison-up").addEventListener("click", () => stepComparison(-1));
 byId("comparison-down").addEventListener("click", () => stepComparison(1));
 byId("previous").addEventListener("click", () => stepSpeech(-1));
