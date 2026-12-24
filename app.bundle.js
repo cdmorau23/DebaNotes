@@ -559,6 +559,17 @@ const notebook = createNotebookModel({ teams, speakers });
 let ranges = scoreRangesByLang.es;
 
 const byId = (id) => document.getElementById(id);
+for (const [index, feature] of [...document.querySelectorAll(".feature")].entries()) {
+  const description = feature.querySelector(":scope > p");
+  if (!description) continue;
+  const details = document.createElement("details");
+  details.className = "feature-details";
+  const summary = document.createElement("summary");
+  summary.textContent = "Ver cómo funciona";
+  details.setAttribute("aria-label", `Detalle de ${feature.querySelector("h3")?.textContent ?? `función ${index + 1}`}`);
+  details.append(summary, description);
+  feature.append(details);
+}
 const layout = byId("layout");
 byId("workspace-settings").open = !matchMedia("(max-width: 620px)").matches;
 const clearDialog = byId("clear-dialog");
@@ -1038,7 +1049,9 @@ function createSpeaker(speaker) {
     if (!event.target.closest(".notes, .score-info")) savedSelection = null;
     if (event.target === notes && typing && typing.editor !== notes) setTyping(null);
   });
-  card.append(header, notesTools, notes, filtered);
+  const notesEditor = element("div", "notes-editor");
+  notesEditor.append(notesTools, notes);
+  card.append(header, notesEditor, filtered);
 
   const record = { card, name, score, info, tip, focus, notes, notesTools, filtered };
   score.addEventListener("input", () => {
@@ -1356,6 +1369,9 @@ function renderSidebarRankings(conflicts = new Set()) {
 }
 
 byId("open-positions").addEventListener("click", openPositionsDialog);
+positionsDialog.addEventListener("click", (event) => {
+  if (event.target === positionsDialog) positionsDialog.close();
+});
 
 function refreshJudgeLabels(judge) {
   const name = judgeName(judge);
@@ -1495,6 +1511,7 @@ function updateRankings() {
   const { conflicts, tied } = rankWarnings(totals);
   renderSidebarRankings(conflicts);
   dialogRankBoard.render(conflicts);
+  for (const judge of judgePanels) judge.board?.render(conflicts);
   const missing = Object.values(totals).flatMap(({ scores }) => scores).filter((score) => score === null).length;
   byId("dialog-rank-auto").disabled = missing > 0;
   const notice = byId("dialog-rank-status");

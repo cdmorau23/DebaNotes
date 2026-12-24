@@ -1437,10 +1437,38 @@
 .workspace[data-tools="closed"] #toggle-tools .icon { transform:scaleX(-1); }
 .rank-section { grid-template-columns:minmax(0,1fr); }
 .sidebar-rank-pool { min-height:25px; padding:3px 1px; }
-.notes-tools { display:flex; align-items:center; justify-content:flex-end; gap:5px; min-height:25px; margin:4px 0 -4px; color:#70756d; font-size:.72rem; line-height:1.2; }
+.notes-editor { position:relative; min-width:0; }
+.notes-tools { position:absolute; z-index:1; top:6px; left:9px; display:flex; align-items:center; justify-content:flex-start; gap:6px; color:#626a62; font-size:.72rem; line-height:1.2; }
 .notes-tools[hidden] { display:none; }
-.notes-shortcut-help { display:grid; place-items:center; width:19px; height:19px; padding:0; border:1px solid #b9beb7; border-radius:50%; background:#fff; color:var(--accent); font-size:.7rem; font-weight:800; }
+.notes-shortcut-help { display:grid; place-items:center; width:20px; height:20px; padding:0; border:1px solid #b9beb7; border-radius:50%; background:#fff; color:var(--accent); font-size:.7rem; font-weight:800; }
 .notes-shortcut-help:hover { border-color:var(--accent); background:#f0f1f4; }
+.notes-editor > .notes { padding-top:34px; }
+.rank-list { grid-template-columns:repeat(2,minmax(0,1fr)); max-width:290px; justify-content:start; gap:8px; }
+.rank-tile { width:100%; max-width:136px; min-height:0; aspect-ratio:1 / 1; border-radius:12px; gap:7px; font-size:.9rem; touch-action:none; }
+.rank-tile .rank-number { width:38px; height:38px; border-radius:50%; font-size:1.05rem; }
+.rank-badge { width:38px; height:38px; border-radius:50%; }
+.rank-pool { min-height:42px; }
+.judge-rank .rank-list { grid-template-columns:repeat(2,minmax(0,1fr)); max-width:232px; }
+.judge-rank .rank-tile { max-width:112px; }
+#positions-dialog .positions-main .rank-list { grid-template-columns:repeat(2,minmax(0,1fr)); max-width:320px; }
+#positions-dialog .positions-main .rank-tile { max-width:150px; }
+#positions-dialog .judge-rank .rank-list { grid-template-columns:repeat(2,minmax(0,1fr)); max-width:224px; }
+.feature { position:relative; display:flex; flex-direction:column; gap:0; min-height:250px; padding:17px; border-radius:14px; box-shadow:0 7px 24px #1e27310a; transition:transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+.feature:hover { transform:translateY(-2px); border-color:#c6cbc5; box-shadow:0 13px 32px #1e273114; }
+.feature-shot { position:relative; height:116px; padding:11px; border-color:#e1e4df; border-radius:10px; background:linear-gradient(145deg,#f8faf8,#f0f2ef); }
+.feature-shot::after { content:"EJEMPLO"; position:absolute; right:8px; top:8px; padding:2px 6px; border:1px solid #dfe3de; border-radius:99px; background:#fff; color:#69716b; font-size:.48rem; font-weight:750; letter-spacing:.06em; }
+.feature h3 { margin:14px 0 8px; font-size:1.06rem; line-height:1.25; letter-spacing:-.02em; }
+.feature-details { margin-top:auto; padding-top:9px; border-top:1px solid #eceeeb; }
+.feature-details summary { display:flex; align-items:center; justify-content:space-between; color:#36475a; font-size:.76rem; font-weight:700; cursor:pointer; list-style:none; }
+.feature-details summary::-webkit-details-marker { display:none; }
+.feature-details summary::after { content:"＋"; font-size:.9rem; }
+.feature-details[open] summary::after { content:"−"; }
+.feature-details p { padding-top:8px; color:#5e6570; font-size:.84rem; }
+.home-section-head { align-items:center; padding:20px 22px; border:1px solid #e1e4e0; border-radius:14px; background:#fff; }
+.home-section-head h2 { margin-bottom:0; }
+.home-kicker { display:inline-flex; align-items:center; gap:7px; font-size:.7rem; font-weight:750; letter-spacing:.1em; text-transform:uppercase; color:#496b5a; }
+.home-kicker::before { content:""; width:17px; height:2px; background:#496b5a; }
+@media(max-width:760px) { .rank-list,#positions-dialog .positions-main .rank-list { grid-template-columns:repeat(2,minmax(0,1fr)); } .feature { min-height:0; } .home-section-head { padding:17px; } }
 .judge-role-field { display:flex; align-items:center; gap:7px; color:var(--muted); font-size:.75rem; font-weight:650; }
 .judge-role-field select { min-width:0; padding:4px 7px; border:1px solid var(--line); border-radius:6px; background:#fff; color:var(--ink); font-size:.75rem; }
 .judge-role-help, .judge-role-status { min-height:1.2em; color:var(--muted); font-size:.7rem; }
