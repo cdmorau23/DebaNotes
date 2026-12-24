@@ -1562,3 +1562,14 @@
   .comparison-dock { max-height:calc(100dvh - 185px); overflow:auto; }
   .comparison-list { align-content:start; }
 }
+
+/* Keep the home feature cards aligned while long descriptions scroll inside each card. */
+.feature { height:330px; min-height:0; }
+.feature h3 { flex:none; }
+.feature-copy { display:block; flex:1 1 auto; min-height:0; margin-top:0; padding-top:2px; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#c7cec8 transparent; }
+.feature-copy > p { margin:0; }
+.feature-detail-list { padding:9px 0 2px; }
+.feature-copy::-webkit-scrollbar { width:5px; }
+.feature-copy::-webkit-scrollbar-thumb { border-radius:8px; background:#c7cec8; }
+.feature-copy::-webkit-scrollbar-track { background:transparent; }
+@media(max-width:760px) { .feature { height:310px; min-height:0; } }
