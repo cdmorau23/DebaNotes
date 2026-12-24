@@ -1573,3 +1573,8 @@
 .feature-copy::-webkit-scrollbar-thumb { border-radius:8px; background:#c7cec8; }
 .feature-copy::-webkit-scrollbar-track { background:transparent; }
 @media(max-width:760px) { .feature { height:310px; min-height:0; } }
+
+.home-compatibility { display:flex; align-items:flex-start; gap:10px; max-width:500px; margin-top:17px; padding:11px 13px; border:1px solid #dfe4df; border-radius:9px; background:#fff; color:#59616b; font-size:.78rem; line-height:1.45; }
+.home-compatibility p { margin:0; font-size:inherit; }
+.home-compatibility strong { color:#303b4e; }
+.compatibility-icon { display:grid; place-items:center; flex:none; width:25px; height:25px; border-radius:6px; background:#eaf0eb; color:#496b5a; font-size:1rem; }
