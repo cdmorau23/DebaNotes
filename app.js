@@ -1,271 +1,24 @@
-"use strict";
+import { defaultLabelNames, defaultLabelEmojis, defaultLabelColors, customColors } from "./src/domain/labels.js";
+import { teamNamesByLang, teamDisplayCodes, speakerDisplayCodes, speakerRolesByLang, teams, speakers, comparisons, defaultComparisons, comparisonNodes, scoreRangesByLang } from "./src/domain/bp-debate.js";
+import { createRankBoard } from "./src/components/ranking-board.js";
+import { createNotebookModel } from "./src/core/notebook-model.js";
+import { attachAppShell } from "./src/components/app-shell.js";
 
 let lang = "es";
 function t(es, en) { return lang === "en" ? en : es; }
 
-const defaultLabelNames = {
-  es: {
-    idea: "Argumentos",
-    respuesta: "Refutaciones",
-    choque: "Clashes",
-    definicion: "Encuadres",
-    recomendacion: "Mejoras",
-    duda: "Dudas",
-    poi: "POIs"
-  },
-  en: {
-    idea: "Arguments",
-    respuesta: "Rebuttals",
-    choque: "Clashes",
-    definicion: "Framings",
-    recomendacion: "Improvements",
-    duda: "Questions",
-    poi: "POIs"
-  }
-};
-const defaultLabelEmojis = {
-  idea: "💡",
-  respuesta: "⚔️",
-  choque: "⚡",
-  definicion: "🖼️",
-  recomendacion: "📈",
-  duda: "❓",
-  poi: "🔴"
-};
-const defaultLabelColors = {
-  idea: "#deecfb",
-  choque: "#ffe5c9",
-  definicion: "#eae0fa",
-  respuesta: "#f7d8dc",
-  recomendacion: "#faedc6",
-  duda: "#f8e0eb",
-  poi: "#dbe9ee"
-};
 let labels = { ...defaultLabelNames.es };
-const customColors = ["#e4e7fb", "#fce5d2", "#e0efe0", "#fae1ec", "#e5eef7", "#faeccb"];
 const labelColors = new Map(Object.entries(defaultLabelColors));
 const labelEmojis = new Map(Object.entries(defaultLabelEmojis));
 const userNamedLabels = new Set();
 
-const teamNamesByLang = {
-  AG: { es: "Alta de Gobierno", en: "Opening Government" },
-  AO: { es: "Alta de Oposición", en: "Opening Opposition" },
-  BG: { es: "Baja de Gobierno", en: "Closing Government" },
-  BO: { es: "Baja de Oposición", en: "Closing Opposition" }
-};
-const teamDisplayCodes = {
-  AG: { es: "AG", en: "OG" },
-  AO: { es: "AO", en: "OO" },
-  BG: { es: "BG", en: "CG" },
-  BO: { es: "BO", en: "CO" }
-};
-const speakerDisplayCodes = {
-  PM: { es: "PM", en: "PM" },
-  LO: { es: "LO", en: "LO" },
-  VPM: { es: "VPM", en: "DPM" },
-  VLO: { es: "VLO", en: "DLO" },
-  EG: { es: "EG", en: "MG" },
-  EO: { es: "EO", en: "MO" },
-  LG: { es: "LG", en: "GW" },
-  "LátO": { es: "LátO", en: "OW" }
-};
-const speakerRolesByLang = {
-  PM: { es: "Primera Ministra", en: "Prime Minister" },
-  LO: { es: "Líder de Oposición", en: "Leader of Opposition" },
-  VPM: { es: "Vice Primera Ministra", en: "Deputy Prime Minister" },
-  VLO: { es: "Vice Lideresa de Oposición", en: "Deputy Leader of Opposition" },
-  EG: { es: "Extensionista de Gobierno", en: "Member of Government" },
-  EO: { es: "Extensionista de Oposición", en: "Member of Opposition" },
-  LG: { es: "Látigo de Gobierno", en: "Government Whip" },
-  "LátO": { es: "Látigo de Oposición", en: "Opposition Whip" }
-};
+
 function teamCode(code) { return teamDisplayCodes[code]?.[lang] ?? code; }
 function speakerCode(id) { return speakerDisplayCodes[id]?.[lang] ?? id; }
 function labelEmoji(key) { return labelEmojis.get(key) || ""; }
 function labelColor(key) { return labelColors.get(key) || defaultLabelColors[key] || "#eeeeee"; }
+const notebook = createNotebookModel({ teams, speakers });
 
-const teams = {
-  AG: { name: teamNamesByLang.AG.es, speakers: ["PM", "VPM"] },
-  AO: { name: teamNamesByLang.AO.es, speakers: ["LO", "VLO"] },
-  BG: { name: teamNamesByLang.BG.es, speakers: ["EG", "LG"] },
-  BO: { name: teamNamesByLang.BO.es, speakers: ["EO", "LátO"] }
-};
-
-const speakers = [
-  { id: "PM", team: "AG", role: speakerRolesByLang.PM.es },
-  { id: "LO", team: "AO", role: speakerRolesByLang.LO.es },
-  { id: "VPM", team: "AG", role: speakerRolesByLang.VPM.es },
-  { id: "VLO", team: "AO", role: speakerRolesByLang.VLO.es },
-  { id: "EG", team: "BG", role: speakerRolesByLang.EG.es },
-  { id: "EO", team: "BO", role: speakerRolesByLang.EO.es },
-  { id: "LG", team: "BG", role: speakerRolesByLang.LG.es },
-  { id: "LátO", team: "BO", role: speakerRolesByLang["LátO"].es }
-];
-
-const comparisons = [
-  ["AG", "AO"], ["AG", "BG"], ["BG", "AO"],
-  ["AG", "BO"], ["AO", "BO"], ["BG", "BO"]
-];
-const defaultComparisons = comparisons.slice();
-const comparisonNodes = { AG: [7, 7], AO: [33, 7], BG: [7, 25], BO: [33, 25] };
-
-// Tabla de oradores: Manual CMUDE 2026, apéndice A, pp. 68–69 (ES) / WUDC Ottawa 2027 Edition (EN).
-const scoreRangesByLang = {
-  es: [
-    [95, 100, [
-      "Probablemente uno de los mejores discursos de debate presentado en la historia.",
-      "Es increíblemente difícil pensar en respuestas satisfactorias para cualquiera de los argumentos presentados.",
-      "Argumentos perfectos y totalmente convincentes."
-    ]],
-    [92, 94, [
-      "Un discurso increíble, indudablemente uno de los mejores que el panel ha visto jamás.",
-      "Se involucra de forma increíblemente efectiva con los principales temas del debate, y presenta argumentos excepcionales que necesitan respuestas brillantes para ser vencidos.",
-      "No hay errores o defectos significativos en el discurso."
-    ]],
-    [89, 91, [
-      "Argumentos brillantes que se involucran de forma muy efectiva con los principales temas del debate.",
-      "Los argumentos son significativamente bien explicados y ejemplificados, y requieren respuestas extremadamente sofisticadas para ser derrotados.",
-      "Únicamente hay problemas menores, pero no afectan la fortaleza de los argumentos presentados."
-    ]],
-    [86, 88, [
-      "Los argumentos se involucran con los temas principales del debate y son sumamente convincentes.",
-      "No presenta fallas lógicas, y se requieren respuestas sofisticadas para vencer los argumentos presentados.",
-      "Únicamente hay pequeñas fallas o errores mínimos, pero casi insignificantes en los argumentos."
-    ]],
-    [83, 85, [
-      "Los argumentos se involucran con los temas principales del debate y son muy convincentes.",
-      "Los argumentos tienen explicaciones muy sólidas que requieren respuestas fuertes para ser vencidos.",
-      "En pocas ocasiones fallan en responder de forma suficiente a argumentos bien construidos, pero las fallas en el discurso son muy limitadas."
-    ]],
-    [79, 82, [
-      "Los argumentos son relevantes, y se involucran con los principales temas del debate.",
-      "Los argumentos están bien construidos, carecen de fallas lógicas evidentes y están bien explicados.",
-      "Los argumentos podrían llegar a ser vulnerables a buenas respuestas."
-    ]],
-    [76, 78, [
-      "Los argumentos son mayoritariamente relevantes y se involucran con la mayoría de temas principales del debate.",
-      "En ocasiones, pero no con frecuencia, los argumentos pueden tener fallas en algunas explicaciones y un análisis simplista que es vulnerable a respuestas competentes.",
-      "Es claro, por lo que se puede seguir y por tanto darle crédito."
-    ]],
-    [73, 75, [
-      "Los argumentos son mayoritariamente relevantes, aunque pueden fallar en involucrarse de manera suficiente con uno o varios temas relevantes para el debate.",
-      "Los argumentos son lógicos, pero tienden a ser simplistas, con algunas fallas lógicas y son vulnerables a respuestas competentes.",
-      "Es suficientemente claro como para poder seguirlo y darle crédito."
-    ]],
-    [70, 72, [
-      "Los argumentos son frecuentemente relevantes.",
-      "Los argumentos tienen algunas explicaciones, pero con regularidad hay fallas lógicas evidentes y/o significativas.",
-      "A veces es difícil de seguir, y por tanto, dar crédito a la totalidad del discurso."
-    ]],
-    [67, 69, [
-      "Usualmente, los argumentos son relevantes.",
-      "Casi todos los argumentos tienen algunas explicaciones, pero estas tienen fallas lógicas evidentes y significativas.",
-      "A veces es claro, pero generalmente es difícil de seguir, y por tanto, es difícil dar crédito al material presentado."
-    ]],
-    [64, 66, [
-      "Algunos de los argumentos presentados son relevantes.",
-      "Los argumentos generalmente tienen pocas explicaciones, pero estas presentan fallas lógicas significativas.",
-      "Frecuentemente es poco claro, lo que dificulta darle mucho crédito al discurso."
-    ]],
-    [61, 63, [
-      "Ocasionalmente se presentan algunas afirmaciones relevantes, y la mayoría son construidas y presentadas como argumentos.",
-      "Ocasionalmente, las afirmaciones se presentan como explicaciones, pero estas tienen fallas lógicas muy significativas.",
-      "Frecuentemente es poco claro y confuso, lo que dificulta darle mucho crédito al discurso."
-    ]],
-    [58, 60, [
-      "Pocas veces las afirmaciones son relevantes.",
-      "Las afirmaciones no son construidas y presentadas como argumentos. Puede haber algunos esfuerzos por presentar explicaciones, pero estas son muy vagas.",
-      "Es muy difícil de seguir, lo que dificulta darle mucho crédito al discurso."
-    ]],
-    [55, 57, [
-      "Se presentan un par de afirmaciones casi nunca relevantes.",
-      "Las afirmaciones no son construidas y presentadas como razonamientos. Son más observaciones.",
-      "El discurso es difícil de seguir casi en su totalidad, lo que dificulta darle mucho crédito."
-    ]],
-    [50, 54, [
-      "El contenido es irrelevante.",
-      "El contenido no presenta nada que sugiera análisis.",
-      "Es imposible seguir el discurso en su mayoría, lo que hace difícil darle crédito alguno."
-    ]]
-  ],
-  en: [
-    [95, 100, [
-      "Plausibly one of the best debating speeches ever given.",
-      "It is incredibly difficult to think up satisfactory responses to any of the arguments made.",
-      "Flawless and compelling arguments."
-    ]],
-    [92, 94, [
-      "An incredible speech, undoubtedly one of the best at the competition.",
-      "Successfully engaging with the core issues of the debate, arguments exceptionally well made, and it would take a brilliant set of responses to defeat the arguments.",
-      "There are no flaws of any significance."
-    ]],
-    [89, 91, [
-      "Brilliant arguments successfully engage with the main issues in the round.",
-      "Arguments are very well-explained and illustrated, and demand extremely sophisticated responses in order to be defeated.",
-      "Only very minor problems, if any, but they do not affect the strength of the claims made."
-    ]],
-    [86, 88, [
-      "Arguments engage with core issues of the debate, and are highly compelling.",
-      "No logical gaps, and sophisticated responses required to defeat the arguments.",
-      "Only minor flaws in arguments."
-    ]],
-    [83, 85, [
-      "Arguments address the core issues of the debate.",
-      "Arguments have strong explanations, which demand a strong response from other speakers in order to defeat the arguments.",
-      "May occasionally fail to fully respond to very well-made arguments; but flaws in the speech are limited."
-    ]],
-    [79, 82, [
-      "Arguments are relevant, and address the core issues in the debate.",
-      "Arguments well made without obvious logical gaps, and are all well explained.",
-      "May be vulnerable to good responses."
-    ]],
-    [76, 78, [
-      "Arguments are almost exclusively relevant, and address most of the core issues.",
-      "Occasionally, but not often, arguments may slip into: (i) deficits in explanation, (ii) simplistic argumentation vulnerable to competent responses or (iii) peripheral or irrelevant arguments.",
-      "Clear to follow, and thus credit."
-    ]],
-    [73, 75, [
-      "Arguments are almost exclusively relevant, although may fail to address one or more core issues sufficiently.",
-      "Arguments are logical, but tend to be simplistic and vulnerable to competent responses.",
-      "Clear enough to follow, and thus credit."
-    ]],
-    [70, 72, [
-      "Arguments are frequently relevant.",
-      "Arguments have some explanation, but there are regular significant logical gaps.",
-      "Sometimes difficult to follow, and thus credit fully."
-    ]],
-    [67, 69, [
-      "Arguments are generally relevant.",
-      "Arguments almost all have explanations, but almost all have significant logical gaps.",
-      "Sometimes clear, but generally difficult to follow and thus credit the speaker for their material."
-    ]],
-    [64, 66, [
-      "Some arguments made that are relevant.",
-      "Arguments generally have explanations, but have significant logical gaps.",
-      "Often unclear, which makes it hard to give the speech much credit."
-    ]],
-    [61, 63, [
-      "Some relevant claims, and most will be formulated as arguments.",
-      "Arguments have occasional explanations, but these have significant logical gaps.",
-      "Frequently unclear and confusing; which makes it hard to give the speech much credit."
-    ]],
-    [58, 60, [
-      "Claims are occasionally relevant.",
-      "Claims are not be formulated as arguments, but there may be some suggestion towards an explanation.",
-      "Hard to follow, which makes it hard to give the speech much credit."
-    ]],
-    [55, 57, [
-      "One or two marginally relevant claims.",
-      "Claims are not formulated as arguments, and are instead are just comments.",
-      "Hard to follow almost in its entirety, which makes it hard to give the speech much credit."
-    ]],
-    [50, 54, [
-      "Content is not relevant.",
-      "Content does not go beyond claims, and is both confusing and confused.",
-      "Very hard to follow in its entirety, which makes it hard to give the speech any credit."
-    ]]
-  ]
-};
 let ranges = scoreRangesByLang.es;
 
 const byId = (id) => document.getElementById(id);
@@ -344,7 +97,7 @@ function roundClashes() {
 }
 
 function clashSideCodes(pair) {
-  return pair.map((key) => Object.hasOwn(teams, key) ? key : speakers.find(({ id }) => id === key).team);
+  return pair.map((key) => Object.hasOwn(teams, key) ? key : notebook.getTeamForSpeaker(key));
 }
 
 function clashResultText(pair, result) {
@@ -366,7 +119,7 @@ function saveClashDraft(pair, id, clash, justification, result) {
 }
 
 function clashOrigin(speaker) {
-  const { team } = speakers.find(({ id }) => id === speaker);
+  const { team } = notebook.getSpeaker(speaker);
   return `${teamCode(team)} · ${speakerCode(speaker)}`;
 }
 
@@ -1023,90 +776,8 @@ function draggable(button, type, value) {
 const rankDragType = "application/x-bp-rank";
 const comparisonDragType = "application/x-bp-comparison";
 
-function createRankBoard(list, pool, positions, dragType, onChange) {
-  let selection = null;
-  let conflicts = new Set();
 
-  function select(position) {
-    selection = position === selection ? null : position;
-    for (const choice of [...list.querySelectorAll("[data-rank]"), ...pool.querySelectorAll("[data-rank]")]) {
-      choice.setAttribute("aria-pressed", String(selection !== null && String(selection) === choice.dataset.rank));
-    }
-  }
-
-  function move(code, position) {
-    selection = null;
-    const source = positions.indexOf(code);
-    if (source >= 0) positions[source] = position >= 0 ? positions[position] : null;
-    if (position >= 0) positions[position] = code;
-    if (onChange) onChange();
-    else render();
-    const focus = position < 0 ? pool.querySelector(`[data-rank="${source}"]`)
-      : list.querySelector(`[data-team="${code}"]`);
-    focus?.focus({ preventScroll: true });
-  }
-
-  function render(nextConflicts = conflicts) {
-    conflicts = nextConflicts;
-    list.replaceChildren();
-    pool.replaceChildren();
-    for (const [code, team] of Object.entries(teams)) {
-      const position = positions.indexOf(code);
-      const button = element("button", "rank-tile");
-      button.type = "button";
-      button.dataset.team = code;
-      button.toggleAttribute("data-conflict", conflicts.has(code));
-      const text = position < 0 ? t("Sin puesto", "Unplaced") : t(`${position + 1}.º puesto`, `Place ${position + 1}`);
-      button.title = `${teamCode(code)} · ${team.name} · ${text}`;
-      button.setAttribute("aria-label", button.title + (conflicts.has(code) ? t(" · Suma incompatible", " · Incompatible sum") : ""));
-      button.append(element("span", "", teamCode(code)), element("span", "rank-number", position < 0 ? "—" : position + 1));
-      if (position >= 0) {
-        button.dataset.rank = position;
-        button.dataset.place = position + 1;
-        draggable(button, dragType, String(position));
-      }
-      dropTarget(button, dragType, (moving) => {
-        const rank = Number(moving);
-        if (Number.isInteger(rank) && rank >= 0 && rank < positions.length) move(code, rank);
-      });
-      button.setAttribute("aria-pressed", String(position >= 0 && position === selection));
-      button.addEventListener("click", () => {
-        if (selection !== null) move(code, selection);
-        else if (position >= 0) select(position);
-      });
-      if (position >= 0) button.addEventListener("dblclick", () => move(code, -1));
-      button.addEventListener("keydown", (event) => {
-        if (["Backspace", "Delete"].includes(event.key) && position >= 0) {
-          event.preventDefault();
-          move(code, -1);
-        }
-      });
-      list.append(button);
-    }
-    positions.forEach((code, position) => {
-      if (code) return;
-      const badge = element("button", "rank-badge", position + 1);
-      badge.type = "button";
-      badge.dataset.rank = position;
-      badge.dataset.place = position + 1;
-      badge.title = t(`Asignar el ${position + 1}.º puesto`, `Assign place ${position + 1}`);
-      badge.setAttribute("aria-label", badge.title);
-      badge.setAttribute("aria-pressed", String(position === selection));
-      draggable(badge, dragType, String(position));
-      badge.addEventListener("click", () => select(position));
-      pool.append(badge);
-    });
-    if (!pool.childElementCount) pool.append(element("span", "rank-empty", t("Suelta aquí para quitar un puesto", "Drop here to remove a place")));
-  }
-
-  dropTarget(pool, dragType, (value) => {
-    const code = positions[Number(value)];
-    if (code) move(code, -1);
-  });
-  return { render, resetSelection: () => { selection = null; } };
-}
-
-const dialogRankBoard = createRankBoard(byId("dialog-rank-list"), byId("dialog-rank-pool"), rankings, rankDragType, updateRankings);
+const dialogRankBoard = createRankBoard({ list: byId("dialog-rank-list"), pool: byId("dialog-rank-pool"), positions: rankings, dragType: rankDragType, onChange: updateRankings, teams, t, teamCode, element, draggable, dropTarget });
 const positionsDialog = byId("positions-dialog");
 const judgeStrip = byId("judge-strip");
 const addJudgeButton = byId("add-judge");
@@ -1200,7 +871,7 @@ function addJudgePanel(open = false) {
   panel.append(toggle, body);
   judgePanels.push(judge);
   judgeStrip.append(panel);
-  judge.board = createRankBoard(list, pool, ranks, `${rankDragType}-judge-${number}`);
+  judge.board = createRankBoard({ list, pool, positions: ranks, dragType: `${rankDragType}-judge-${number}`, teams, t, teamCode, element, draggable, dropTarget });
   judge.board.render();
   addJudgeButton.disabled = judgePanels.length === maxJudges;
   if (open) {
@@ -1322,7 +993,7 @@ function renderLayout() {
   byId("feedback-pair").textContent = feedbackPanel.hidden ? "" : currentPair.map(teamCode).join(" vs. ");
 
   if (view === "foco") {
-    const speaker = speakers.find(({ id }) => id === focusedId);
+    const speaker = notebook.getSpeaker(focusedId);
     layout.append(createTeam(speaker.team, [speaker.id]));
   } else if (view === "camara") {
     const { code } = cameraFocus;
@@ -1354,7 +1025,7 @@ function renderLayout() {
   activeDividers.forEach((position) => position());
   for (const [id, record] of cards) {
     const expanded = view === "foco" && id === focusedId;
-    const role = speakers.find((speaker) => speaker.id === id).role;
+    const role = notebook.getSpeaker(id).role;
     const label = expanded ? t("Volver a vista general", "Back to overview") : t(`Enfocar • ${role}`, `Focus • ${role}`);
     record.info.setAttribute("aria-expanded", "false");
     record.focus.textContent = expanded ? "▦" : "⤢";
@@ -1368,7 +1039,7 @@ function renderLayout() {
 }
 
 function currentIndex() {
-  return speakers.findIndex(({ id }) => id === (focusedId ?? lastSpeaker));
+  return notebook.getSpeakerIndex(focusedId ?? lastSpeaker);
 }
 
 function updateDock() {
@@ -1422,7 +1093,7 @@ function openComparison(pair, focusControl = false) {
 
 function stepComparison(direction) {
   const anchor = focusedId ?? lastSpeaker;
-  const team = cameraFocus?.code ?? speakers.find(({ id }) => id === anchor)?.team;
+  const team = cameraFocus?.code ?? notebook.getTeamForSpeaker(anchor);
   const pair = view === "comparacion" ? comparisons[comparisons.indexOf(currentPair) + direction]
     : comparisons.find((match) => !team || match.includes(team));
   if (pair) openComparison(pair, true);
@@ -2069,7 +1740,7 @@ function openCommand(type, editor, range, tokenRange = null) {
     for (const [key, name] of Object.entries(labels)) options.push({ key, name });
     options.push({ key: "", name: range.collapsed ? t("Terminar etiqueta", "End tag") : t("Quitar etiqueta", "Remove tag") });
   } else {
-    const currentTeam = speakers.find(({ id }) => id === editor.closest(".speaker").dataset.speaker).team;
+    const currentTeam = notebook.getTeamForSpeaker(editor.closest(".speaker").dataset.speaker);
     const opponents = currentTeam.endsWith("G") ? ["AO", "BO"] : ["AG", "BG"];
     for (const code of opponents) options.push({ key: code, name: `${teamCode(code)} · ${teams[code].name}` });
   }
@@ -3000,7 +2671,7 @@ function buildExport() {
     section.append(element("p", "", t(`${position} · Suma de speaks ${sum}`, `${position} · Speaks sum ${sum}`)));
     for (const id of team.speakers) {
       const { name, score, notes } = cards.get(id);
-      const { role } = speakers.find((speaker) => speaker.id === id);
+      const { role } = notebook.getSpeaker(id);
       const entry = element("article");
       entry.append(element("h3", "", name.value.trim() ? `${role} · ${name.value.trim()}` : role));
       if (score.value) entry.append(element("p", "", t(`Puntaje tentativo ${Number(score.value)}`, `Provisional score ${Number(score.value)}`)));
@@ -3802,40 +3473,11 @@ document.addEventListener("keydown", (event) => {
   moves[event.key]();
 });
 applyLanguage(lang);
-const homePage = document.getElementById("home");
-function renderRoute() {
-  const inApp = location.hash === "#app";
-  homePage.hidden = inApp;
-  document.body.style.zoom = inApp ? "var(--zoom)" : "1";
-  window.scrollTo(0, 0);
-}
-function navigateTo(route) {
-  if (location.hash !== route) history.pushState({ route }, "", route);
-  renderRoute();
-}
-document.querySelectorAll("[data-enter-app]").forEach((link) => link.addEventListener("click", (event) => {
-  event.preventDefault();
-  navigateTo("#app");
-}));
-document.getElementById("home-button").addEventListener("click", () => navigateTo("#home"));
-window.addEventListener("popstate", renderRoute);
-window.addEventListener("hashchange", renderRoute);
-renderRoute();
-
-const fullscreenToggle = document.getElementById("fullscreen-toggle");
-function syncFullscreenButton() {
-  const active = Boolean(document.fullscreenElement);
-  fullscreenToggle.textContent = active ? "⛶" : "⛶";
-  fullscreenToggle.setAttribute("aria-label", active ? "Salir de pantalla completa" : "Activar pantalla completa");
-  fullscreenToggle.title = active ? "Salir de pantalla completa" : "Activar pantalla completa";
-}
-fullscreenToggle.addEventListener("click", async () => {
-  try {
-    if (document.fullscreenElement) await document.exitFullscreen();
-    else await document.documentElement.requestFullscreen();
-  } catch (error) {
-    status(t("El navegador no permitió activar pantalla completa.", "The browser could not enter fullscreen."));
-  }
+attachAppShell({
+  home: byId("home"),
+  homeButton: byId("home-button"),
+  enterLinks: [...document.querySelectorAll("[data-enter-app]")],
+  fullscreenToggle: byId("fullscreen-toggle"),
+  translate: t,
+  announce: status
 });
-document.addEventListener("fullscreenchange", syncFullscreenButton);
-syncFullscreenButton();

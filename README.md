@@ -8,6 +8,9 @@ Publicada con GitHub Pages: https://cdmorau23.github.io/DebaNotes/
 
 - `index.html` contiene la portada, la estructura de la app y los diálogos.
 - `styles.css` contiene los estilos de portada y espacio de trabajo.
-- `app.js` contiene la lógica de notas, etiquetas, vistas, comparativas, posiciones y navegación.
+- `app.js` orquesta las funciones de la app desde módulos fuente reutilizables.
+- `src/domain/` contiene los catálogos de etiquetas y BP; `src/core/` contiene el modelo reutilizable de ronda.
+- `src/components/` contiene componentes con dependencias explícitas, como el tablero de posiciones y el shell de navegación.
+- `scripts/build.py` ensambla esos módulos en `app.bundle.js`, compatible con Pages y apertura local con `file://`.
 
-GitHub Pages sirve estos archivos estáticos desde la raíz. Como la app corre en el navegador, cualquier visitante puede inspeccionar y descargar su HTML, CSS y JavaScript; separar los archivos no lo evita. Para el flujo entre portada y app, los botones y el historial del navegador alternan `#home` y `#app`.
+Después de editar módulos, ejecuta `python3 scripts/build.py` para regenerar el archivo servido. GitHub Pages sirve archivos estáticos desde la raíz; el bundle hace menos directa la lectura, pero cualquier visitante puede inspeccionar o descargar el código que corre en el navegador.
