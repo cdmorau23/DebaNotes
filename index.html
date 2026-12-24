@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light">
 <title>Debanote · Notas para debate BP</title>
 <meta name="description" content="Tomá notas de los ocho discursos, organizá argumentos y choques, y ordená las posiciones de una ronda de debate parlamentario británico.">
-<link rel="stylesheet" href="styles.css?v=20261224-4">
+<link rel="stylesheet" href="styles.css?v=20261224-5">
 <!-- Styles live in styles.css so the page shell stays easy to maintain. -->
 
 
@@ -56,6 +56,9 @@
         <button type="button" class="icon-button" id="toggle-tools" aria-label="Comprimir etiquetas" aria-controls="tool-section" aria-expanded="true" title="Comprimir etiquetas"><svg class="icon" aria-hidden="true"><use href="#icon-panel"/></svg></button>
       </div>
     </div>
+    <button type="button" class="sidebar-overview" id="sidebar-overview" aria-label="Volver a vista general" title="Volver a vista general">
+      <span class="overview-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="sidebar-overview-text">Vista general</span>
+    </button>
     <details class="workspace-settings" id="workspace-settings">
       <summary id="settings-summary">Moción</summary>
       <div class="views">
@@ -107,7 +110,11 @@
     <div class="editor-plane">
       <div class="layout" id="layout" data-view="camaras"></div>
       <section class="organized-comparison" id="organized-comparison" aria-label="Comparativa organizada por etiqueta" tabindex="0" hidden></section>
-      <nav class="comparison-dock" id="comparison-dock" aria-label="Comparativas de equipos"></nav>
+      <nav class="comparison-dock" id="comparison-dock" aria-label="Comparativas de equipos">
+        <button type="button" class="comparison-nav comparison-up" id="comparison-up" aria-label="Comparativa anterior" title="Comparativa anterior">↑</button>
+        <div class="comparison-list" id="comparison-list"></div>
+        <button type="button" class="comparison-nav comparison-down" id="comparison-down" aria-label="Comparativa siguiente" title="Comparativa siguiente">↓</button>
+      </nav>
       <section class="comparison-notes" id="comparison-notes" hidden>
         <div class="comparison-feedback-heading">
           <label for="comparison-feedback"><span id="feedback-label">Conclusiones</span> <span id="feedback-pair"></span></label>
@@ -128,7 +135,7 @@
   <div class="credit">Made in Colombia by <strong>Cristhian David Mora Uribe</strong></div>
   <div class="status" id="status" role="status" aria-live="polite"></div>
   <nav class="dock" aria-label="Navegación de discursos en orden de intervención">
-    <button type="button" class="dock-nav" id="overview" title="Vista general (Esc)" aria-label="Volver a vista general">▦</button>
+    <button type="button" class="dock-nav overview-nav" id="overview" title="Vista general (Esc)" aria-label="Volver a vista general"><span class="overview-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>
     <button type="button" class="dock-nav" id="previous" title="Discurso anterior" aria-label="Discurso anterior">‹</button>
     <div class="dock-group" id="dock-speakers"></div>
     <button type="button" class="dock-nav" id="next" title="Discurso siguiente" aria-label="Discurso siguiente">›</button>
@@ -290,7 +297,7 @@
   </div>
 </dialog>
 
-<script src="app.bundle.js?v=20261224-4" defer></script>
+<script src="app.bundle.js?v=20261224-5" defer></script>
 
 
 </body>

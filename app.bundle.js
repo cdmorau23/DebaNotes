@@ -1732,6 +1732,10 @@ function updateDock() {
   byId("previous").disabled = !cameraFocus && view !== "comparacion" && index === 0;
   byId("next").disabled = !cameraFocus && view !== "comparacion" && index === speakers.length - 1;
   byId("overview").disabled = view === generalView;
+  byId("sidebar-overview").disabled = view === generalView;
+  const comparisonIndex = view === "comparacion" ? comparisons.indexOf(currentPair) : -1;
+  byId("comparison-up").disabled = comparisonIndex <= 0;
+  byId("comparison-down").disabled = comparisons.length === 0 || (comparisonIndex >= 0 && comparisonIndex >= comparisons.length - 1);
   for (const [id, button] of dockButtons) {
     button.setAttribute("aria-pressed", String(view === "foco" && id === focusedId));
     button.toggleAttribute("data-compared", view === "comparacion" && currentPair.includes(button.dataset.team));
@@ -1836,7 +1840,7 @@ function reorderComparison(from, to) {
   if (from < 0 || to < 0 || to >= comparisons.length || from === to) return;
   const [pair] = comparisons.splice(from, 1);
   comparisons.splice(to, 0, pair);
-  byId("comparison-dock").append(...comparisons.map((match) => comparisonButtons.get(match)));
+  byId("comparison-list").append(...comparisons.map((match) => comparisonButtons.get(match)));
   comparisonButtons.get(pair).focus({ preventScroll: true });
   status(t(`Comparativa ${to + 1} de ${comparisons.length} · ${pair.map(teamCode).join(" vs. ")}`, `Comparison ${to + 1} of ${comparisons.length} · ${pair.map(teamCode).join(" vs. ")}`));
 }
@@ -1863,7 +1867,7 @@ function createComparisonButtons() {
       reorderComparison(index, index + (event.key === "ArrowUp" ? -1 : 1));
     });
     comparisonButtons.set(pair, button);
-    byId("comparison-dock").append(button);
+    byId("comparison-list").append(button);
   }
 }
 
@@ -3725,47 +3729,62 @@ function rebuildScoreTable() {
 }
 
 function renderHelp() {
-  byId("help-content").innerHTML = lang === "en" ? `
-    <h3>Tags</h3>
-    <p>Tags are the labels in the left sidebar (plus any custom tags you add). Each one has a colour and an emoji that appears as an indicator in the notes and in the sidebar list. Open the ⚙ button to change names, emojis and colours, or to add and delete your own tags.</p>
-    <h3>Writing shortcuts: /, @, Shift+Enter and triple space</h3>
-    <p><strong>/</strong> (or Alt+L) opens the tag menu at the cursor so you can pick a tag and start typing with it; with text selected it applies the tag. In the menu you can search by name or press the number shown.</p>
-    <p><strong>Ctrl + number</strong> activates the tag with that number directly (Ctrl+1 Arguments, Ctrl+2 Rebuttals, …) without opening the menu. With text selected it tags it; with a collapsed cursor it starts typing with that tag.</p>
-    <p><strong>@</strong> opens the mention search: type to find a team, a speaker or an argument and press Enter to insert a mention linked to that note. <strong>/</strong> tags text; <strong>@</strong> creates links between notes.</p>
-    <p><strong>Triple space</strong> is a quick keyboard shortcut: after two consecutive spaces, the third opens the tag menu over the current line (or closes the active tag if you are already inside one). Unlike <strong>/</strong>, it only triggers after spaces, never right after typing a word, and it will not replace tags already present on that line.</p>
-    <p><strong>Shift+Enter</strong> inserts a line break inside the same tag (or a new point if it is a boxed tag) without closing it. <strong>Enter</strong> closes the active tag and moves to a new line; with nested tags, each Enter exits one level, from the inside out.</p>
-    <h3>Nested tags</h3>
-    <p>You can put a tag inside another tag: with the cursor inside a tag, press <strong>/</strong> or <strong>Ctrl+number</strong>, choose another tag and type. The new tag nests inside the previous one; press <strong>Enter</strong> to leave the inner tag and keep typing in the outer one, then Enter again to leave the outer one. Selecting text that is already tagged and applying a new tag also nests it.</p>
-    <h3>Motion and image</h3>
-    <p>Write the motion in the Motion field or open it with the eye button. In either field you can paste an image with Ctrl/⌘+V; it appears as a thumbnail and is included when you save.</p>
-    <h3>Positions and judges</h3>
-    <p>The sidebar shows the main judge's four positions and uses the same drag-and-drop or tap-to-assign board as the positions window. You can sort positions by speaks and add up to four more judges. Set each judge as Chair, Panelist or Trainee. Every judge with all four positions contributes to the vote, trainees included; only the Chair breaks ties. A round can have only one Chair, and without one tied comparisons remain unresolved.</p>
-    <h3>Language</h3>
-    <p>The EN/ES button in the header switches the whole interface, team codes (OG, OO, CG, CO), the speaker scale and the default tags.</p>
-    <h3>Score and scale</h3>
-    <p>Each speech has a provisional score from 50 to 100. Click or hover the <strong>ⓘ</strong> button to see the matching range, or choose <strong>View full scale</strong> inside that box to open the full speaker scale with its qualitative comments.</p>
-    <h3>More shortcuts</h3>
-    <p>Type <strong>poi</strong> and press space to insert a point of information. In a boxed tag, <strong>Shift+Enter</strong> adds a point. <strong>Esc</strong> returns to the overview or closes the active tag.</p>` : `
-    <h3>Etiquetas</h3>
-    <p>Las etiquetas son las de la barra izquierda (más las personalizadas que agregues). Cada una tiene un color y un emoji que aparece como indicador en las notas y en la lista lateral. Abre el botón ⚙ para cambiar nombres, emojis y colores, o para agregar y eliminar tus propias etiquetas.</p>
-    <h3>Atajos de escritura: /, @, Shift+Enter y triple espacio</h3>
-    <p><strong>/</strong> (o Alt+L) abre el menú de etiquetas en el cursor para elegir una y empezar a escribir con ella; con texto seleccionado aplica la etiqueta. En el menú puedes buscar por nombre o pulsar el número indicado.</p>
-    <p><strong>Ctrl + número</strong> activa directamente la etiqueta de ese número (Ctrl+1 Argumentos, Ctrl+2 Refutaciones, …) sin abrir el menú. Con texto seleccionado lo etiqueta; con el cursor, empieza a escribir con esa etiqueta.</p>
-    <p><strong>@</strong> abre el buscador de menciones: escribe para encontrar una cámara, un orador o un argumento y pulsa Enter para insertar una mención que enlaza con esa nota. <strong>/</strong> etiqueta texto; <strong>@</strong> crea vínculos entre notas.</p>
-    <p><strong>Triple espacio</strong> es un atajo rápido de teclado: tras escribir dos espacios seguidos, el tercero abre el menú de etiquetas sobre la línea actual (o cierra la etiqueta activa si ya estás dentro de una). A diferencia de <strong>/</strong>, solo se activa tras espacios, nunca justo después de escribir una palabra, y no sustituye las etiquetas que ya haya en la línea.</p>
-    <p><strong>Shift+Enter</strong> crea un salto de línea dentro de la misma etiqueta (o un nuevo punto si es una etiqueta de bloque) sin cerrarla. <strong>Enter</strong> cierra la etiqueta activa y baja a una línea nueva; si hay etiquetas anidadas, cada Enter sale de un nivel, de dentro hacia fuera.</p>
-    <h3>Etiquetas anidadas</h3>
-    <p>Puedes meter una etiqueta dentro de otra: con el cursor dentro de una etiqueta, pulsa <strong>/</strong> o <strong>Ctrl+número</strong>, elige otra etiqueta y escribe. La nueva queda anidada dentro de la anterior; pulsa <strong>Enter</strong> para salir de la interior y seguir en la exterior, y otra vez para salir de la exterior. Al seleccionar texto ya etiquetado y aplicar una etiqueta nueva también se anida.</p>
-    <h3>Moción e imagen</h3>
-    <p>Escribe la moción en el campo Moción o ábrela con el botón del ojo. En cualquiera de los dos campos puedes pegar una imagen con Ctrl/⌘+V; se muestra como miniatura y se incluye al guardar.</p>
-    <h3>Posiciones y jueces</h3>
-    <p>La barra lateral muestra los cuatro puestos del juez principal y usa el mismo tablero de arrastrar y soltar o pulsar para asignar que la ventana de posiciones. Puedes ordenar por speaks y añadir hasta cuatro jueces más. Marca cada juez como Principal, Panelista o Trainee. Todo juez con los cuatro puestos completos cuenta en la votación, también trainee; solo Principal desempata. Solo puede haber un Principal y, si falta, los empates quedan sin resolver.</p>
-    <h3>Idioma</h3>
-    <p>El botón EN/ES del encabezado cambia toda la interfaz, los códigos de equipo (OG, OO, CG, CO), la tabla de oradores y las etiquetas predeterminadas.</p>
-    <h3>Puntaje y escala</h3>
-    <p>Cada discurso tiene un puntaje tentativo de 50 a 100. Pulsa o pasa el cursor por el botón <strong>ⓘ</strong> para ver el rango correspondiente, o elige <strong>Ver tabla completa</strong> dentro de esa caja para abrir la tabla de oradores completa con sus comentarios cualitativos.</p>
-    <h3>Más atajos</h3>
-    <p>Escribe <strong>poi</strong> y pulsa espacio para insertar un punto de información. En una etiqueta de bloque, <strong>Shift+Enter</strong> añade un punto. <strong>Esc</strong> vuelve a la vista general o cierra la etiqueta activa.</p>`;
+  const en = lang === "en";
+  const group = (title, body, open = false) => `<details class="shortcut-section"${open ? " open" : ""}><summary>${title}</summary><div class="shortcut-grid">${body}</div></details>`;
+  const item = (keys, title, description, color) => `<article class="shortcut-card" data-tone="${color}"><div class="shortcut-keys">${keys.split("|").map((key) => `<kbd>${key}</kbd>`).join("")}</div><div><h3>${title}</h3><p>${description}</p></div></article>`;
+  byId("help-content").innerHTML = en ? `
+    <p class="shortcut-intro">A practical tour of the workspace: write notes, connect ideas, compare teams and record the panel’s decision.</p>
+    ${group("Round setup", [
+      item("Motion", "Set the motion and reference image", "Write or paste the motion in the sidebar. The eye button opens the full editor. Paste an image with Ctrl/⌘+V; its thumbnail is saved with the round.", "blue"),
+      item("Speakers", "Record each speech", "Each camera has two speeches. Enter speaker names and scores in the speech cards; the round’s speaking order is available in the bottom bar. Click a speech tile to focus its notes.", "violet"),
+      item("Tags", "Structure notes as you write", "Use the colored tag list or shortcuts. Edit names, colors and emojis with the gear button; custom tags can be added for a round’s needs.", "green")
+    ].map((x) => x).join(""), true)}
+    ${group("Notes and links", [
+      item("/ · Ctrl+1…9", "Tag a point or selected text", "Slash opens the picker; number shortcuts use the current sidebar order. Search by name, move through results with arrows and choose a row. With text selected, the tag wraps that text.", "blue"),
+      item("@", "Link teams, speakers and arguments", "While editing a note, type @, search and press Enter. The inserted reference links to its source and preserves team context. It helps connect related claims across speeches.", "green"),
+      item("Nested", "Build a tag inside another tag", "Place the caret in the outer tag and choose another tag with / or Ctrl+number. Enter exits one level at a time, starting with the inner tag. Shift+Enter continues within the current tag.", "violet"),
+      item("Filters", "Find a kind of note", "Choose a tag in the sidebar to filter the visible notes. Clear the active filter to return to editing all notes. Search and tag shortcuts respect focus: they do not hijack typing in other fields.", "orange")
+    ].join(""))}
+    ${group("Views and comparisons", [
+      item("▦", "Overview and focused speech", "The overview shows all four teams together. Select a speech to focus it; use the camera’s expand control to inspect that team. The overview button returns to the full board from either the sidebar or bottom bar.", "blue"),
+      item("Comparisons", "Review a team pairing", "Choose a pairing from the comparison rail to open its two teams side by side. Read and edit their notes, organize the comparison by tag, and record takeaways and clash justifications for that pairing.", "green"),
+      item("← → · ↑ ↓", "Move through the round", "Left and right move to the previous or next speech. Up and down move between available comparisons. These keys work outside editable fields; the arrows beside the vertical comparison rail can also be clicked.", "orange")
+    ].join(""))}
+    ${group("Positions and decision", [
+      item("AG · AO · BG · BO", "Assign team positions", "Drag a numbered place onto a team, or select a place then a team. The same assignment mechanic is available in the sidebar and the positions window. Double-click or Delete clears a place.", "blue"),
+      item("Chair · Panel · Trainee", "Set the panel roles", "Add judges and choose each role. A judge with all four positions contributes a complete ballot, including a trainee. The Chair breaks a tie; if no Chair is assigned, a tied result stays unresolved.", "violet"),
+      item("Speaks · Vote", "Sort and review the result", "Enter each judge’s positions and speech scores, then sort positions by speaks when enough valid scores are present. The comparison result follows the saved ballots and role rules; incomplete ballots are omitted.", "green")
+    ].join(""))}
+    ${group("Round tools", [
+      item("Save", "Keep a copy of the round", "Notes and round state are stored in this browser so a refresh on the same device can restore them. Use Save to export an HTML copy. Clear removes the current round from this browser.", "green"),
+      item("EN · ⛶ · Manual", "Language, fullscreen and help", "Switch interface language from the header, use the fullscreen control for more room, and reopen this manual or the shortcut guide from the sidebar. Esc returns to the overview when no editor or dialog is using it.", "neutral")
+    ].join(""))}` : `
+    <p class="shortcut-intro">Recorrido práctico del espacio de trabajo: toma notas, conecta ideas, compara equipos y registra la decisión del panel.</p>
+    ${group("Preparar la ronda", [
+      item("Moción", "Escribir la moción y añadir una imagen", "Escribe o pega la moción en la barra lateral. El botón del ojo abre el editor completo. Pega una imagen con Ctrl/⌘+V; la miniatura se guarda junto a la ronda.", "blue"),
+      item("Oradores", "Registrar cada discurso", "Cada cámara tiene dos discursos. Registra nombre y puntaje en sus tarjetas; el orden de intervención aparece en la barra inferior. Pulsa una ficha para enfocar sus notas.", "violet"),
+      item("Etiquetas", "Organizar las notas al escribir", "Usa la lista de colores o los atajos. Cambia nombres, colores y emojis con el engranaje; puedes añadir etiquetas propias según las necesidades de la ronda.", "green")
+    ].join(""), true)}
+    ${group("Notas y vínculos", [
+      item("/ · Ctrl+1…9", "Etiquetar un punto o texto", "La barra abre el selector; los números siguen el orden actual de la barra lateral. Busca por nombre, recorre los resultados con flechas y elige una fila. Si seleccionaste texto, la etiqueta lo envuelve.", "blue"),
+      item("@", "Vincular equipos, oradores y argumentos", "Mientras editas una nota, escribe @, busca y pulsa Enter. La referencia insertada enlaza con su origen y conserva el contexto del equipo. Sirve para relacionar argumentos entre discursos.", "green"),
+      item("Anidadas", "Crear etiquetas dentro de otras", "Deja el cursor dentro de la etiqueta exterior y elige otra con / o Ctrl+número. Enter sale de un nivel por vez, empezando por la etiqueta interior. Shift+Enter continúa dentro de la etiqueta activa.", "violet"),
+      item("Filtros", "Encontrar un tipo de nota", "Elige una etiqueta en la barra lateral para filtrar las notas visibles. Quita el filtro activo para volver a editar todas las notas. Las búsquedas y etiquetas respetan el foco y no interceptan otros campos.", "orange")
+    ].join(""))}
+    ${group("Vistas y comparativas", [
+      item("▦", "Vista general y discurso enfocado", "La vista general muestra juntas las cuatro cámaras. Elige un discurso para enfocarlo; usa el control de ampliar de la cámara para inspeccionar ese equipo. El botón de vista general vuelve al tablero completo desde la barra lateral o inferior.", "blue"),
+      item("Comparativas", "Analizar un cruce de equipos", "Elige un cruce en la barra de comparativas para ver sus dos equipos lado a lado. Lee y edita sus notas, organízalas por etiqueta y registra conclusiones y justificaciones de choques para ese cruce.", "green"),
+      item("← → · ↑ ↓", "Recorrer la ronda", "Izquierda y derecha cambian al discurso anterior o siguiente. Arriba y abajo recorren las comparativas disponibles. Funcionan fuera de campos editables; también puedes pulsar las flechas junto a la barra vertical.", "orange")
+    ].join(""))}
+    ${group("Posiciones y decisión", [
+      item("AG · AO · BG · BO", "Asignar las posiciones", "Arrastra un número sobre un equipo o selecciona primero el número y luego el equipo. La misma mecánica está en la barra lateral y en la ventana de posiciones. Doble clic o Supr quita un puesto.", "blue"),
+      item("Principal · Panel · Trainee", "Definir los roles del panel", "Agrega jueces y elige el rol de cada uno. Un juez con las cuatro posiciones completas aporta un voto, también si es trainee. El juez principal desempata; sin él, el empate queda sin resolver.", "violet"),
+      item("Speaks · Voto", "Ordenar y revisar el resultado", "Registra las posiciones y los puntajes de cada juez; ordena por speaks cuando hay suficientes puntajes válidos. El resultado sigue las papeletas y roles asignados; se omiten papeletas incompletas.", "green")
+    ].join(""))}
+    ${group("Herramientas de ronda", [
+      item("Guardar", "Conservar una copia de la ronda", "Las notas y el estado se guardan en este navegador para restaurarlos al recargar desde el mismo dispositivo. Usa Guardar para exportar una copia HTML. Limpiar borra la ronda de este navegador.", "green"),
+      item("EN · ⛶ · Manual", "Idioma, pantalla completa y ayuda", "Cambia el idioma desde el encabezado, activa pantalla completa para ganar espacio y vuelve a abrir el manual o la guía de atajos desde la barra lateral. Esc vuelve a la vista general si ningún editor o diálogo la está usando.", "neutral")
+    ].join(""))}`;
 }
 
 function renderShortcutHelp() {
@@ -3878,6 +3897,13 @@ function applyStaticLanguage() {
   attr(".dock", "aria-label", "Navegación de discursos en orden de intervención", "Speech navigation in speaking order");
   attr("#overview", "title", "Vista general (Esc)", "Overview (Esc)");
   attr("#overview", "aria-label", "Volver a vista general", "Back to overview");
+  attr("#sidebar-overview", "aria-label", "Volver a vista general", "Back to overview");
+  attr("#sidebar-overview", "title", "Volver a vista general", "Back to overview");
+  txt("#sidebar-overview .sidebar-overview-text", "Vista general", "Overview");
+  attr("#comparison-up", "aria-label", "Comparativa anterior", "Previous comparison");
+  attr("#comparison-up", "title", "Comparativa anterior", "Previous comparison");
+  attr("#comparison-down", "aria-label", "Comparativa siguiente", "Next comparison");
+  attr("#comparison-down", "title", "Comparativa siguiente", "Next comparison");
   attr("#previous", "title", "Discurso anterior", "Previous speech");
   attr("#previous", "aria-label", "Discurso anterior", "Previous speech");
   attr("#next", "title", "Discurso siguiente", "Next speech");
@@ -4110,6 +4136,9 @@ for (const id of ["motion-remove", "motion-full-remove"]) {
 }
 byId("dialog-rank-auto").addEventListener("click", rankByScores);
 byId("overview").addEventListener("click", showGeneral);
+byId("sidebar-overview").addEventListener("click", showGeneral);
+byId("comparison-up").addEventListener("click", () => stepComparison(-1));
+byId("comparison-down").addEventListener("click", () => stepComparison(1));
 byId("previous").addEventListener("click", () => stepSpeech(-1));
 byId("next").addEventListener("click", () => stepSpeech(1));
 byId("show-help").addEventListener("click", () => {
@@ -4360,3 +4389,13 @@ attachAppShell({
   translate: t,
   announce: status
 });
+
+// Introduce the keyboard controls once per browser, then leave the guide available on demand.
+try {
+  const guideKey = "debanote:shortcuts-intro:v1";
+  if (!localStorage.getItem(guideKey)) {
+    renderShortcutHelp();
+    byId("shortcuts-dialog").showModal();
+    localStorage.setItem(guideKey, "seen");
+  }
+} catch { /* The guide remains available from each camera when storage is disabled. */ }

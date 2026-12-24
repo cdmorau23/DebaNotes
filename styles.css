@@ -1546,3 +1546,20 @@
   .shortcut-card { grid-template-columns:minmax(90px,auto) minmax(0,1fr); }
   #shortcuts-dialog .dialog-body { max-height:calc(100dvh - 95px); padding:11px; }
 }
+
+/* Navigation landmarks for overview and the vertical comparison rail. */
+.overview-mark { display:inline-grid; width:17px; height:17px; grid-template-columns:repeat(2,1fr); grid-template-rows:repeat(2,1fr); gap:2px; vertical-align:middle; }
+.overview-mark i { display:block; border:1.5px solid currentColor; border-radius:2px; }
+.overview-nav { display:grid; place-items:center; }
+.sidebar-overview { display:flex; align-items:center; justify-content:flex-start; gap:9px; min-height:36px; width:100%; padding:6px 9px; border:1px solid var(--line); border-radius:7px; background:#fff; color:var(--ink); font-family:inherit; font-size:.76rem; font-weight:600; line-height:1.15; text-align:left; cursor:pointer; }
+.sidebar-overview:hover, .sidebar-overview:focus-visible { border-color:var(--accent); background:#eef3fb; }
+.sidebar-overview:disabled { opacity:.5; cursor:default; }
+.sidebar-overview .overview-mark { flex:none; color:var(--accent); }
+.comparison-dock { grid-template-rows:auto 1fr auto; }
+.comparison-list { display:grid; gap:5px; justify-items:center; }
+.comparison-nav { display:none; width:34px; height:25px; padding:0; border:1px solid var(--line); border-radius:5px; background:#fff; color:var(--accent); font-family:inherit; font-size:1rem; font-weight:700; line-height:1; cursor:pointer; }
+.comparison-nav:disabled { opacity:.35; cursor:default; }
+@media (max-width: 800px) {
+  .comparison-dock { max-height:calc(100dvh - 185px); overflow:auto; }
+  .comparison-list { align-content:start; }
+}
