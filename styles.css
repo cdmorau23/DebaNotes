@@ -1523,6 +1523,26 @@
 .shortcut-keys kbd { padding:3px 6px; border:1px solid #d8dde0; border-bottom-width:2px; border-radius:5px; background:#fff; color:#303b4b; font-size:.67rem; font-weight:750; white-space:nowrap; }
 .shortcut-card h3 { margin:0 0 4px; color:#303744; font-size:.81rem; line-height:1.25; }
 .shortcut-card p { color:#5e6570; font-size:.75rem; line-height:1.45; }
+.comparison-shot, .judge-shot, .shortcuts-shot { height:132px; }
+.comparison-teams { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin:8px 0 5px; }
+.comparison-teams b { padding:4px 6px; border:1px solid #d9e2dc; border-radius:6px; background:#fff; color:#355b4a; font-size:.58rem; }
+.comparison-teams b + b { border-color:#e7d8d0; color:#955022; }
+.comparison-step { display:flex; align-items:center; gap:6px; margin-top:4px; color:#505963; font-size:.56rem; }
+.comparison-step i { display:grid; place-items:center; width:15px; height:15px; flex:none; border-radius:50%; background:#e9eef2; color:#3b5972; font-size:.5rem; font-style:normal; font-weight:800; }
+.judge-shot .shot-ranks { gap:5px; margin:8px 0 7px; }
+.judge-shot .shot-ranks b { width:31px; height:33px; border:1px solid #cae0d2; font-size:.6rem; }
+.judge-votes { display:flex; flex-wrap:wrap; gap:4px; }
+.judge-votes span { padding:3px 5px; border:1px solid #dce3dc; border-radius:99px; background:#fff; color:#546158; font-size:.5rem; }
+.shortcut-demo { display:grid; grid-template-columns:1fr 1fr; gap:4px 7px; margin-top:8px; }
+.shortcut-demo span { overflow:hidden; color:#525b65; font-size:.53rem; text-overflow:ellipsis; white-space:nowrap; }
+.shortcut-demo kbd { display:inline-block; margin-right:2px; padding:1px 4px; border:1px solid #d8dde0; border-bottom-width:2px; border-radius:4px; background:#fff; color:#334c62; font-size:.5rem; font-weight:800; }
+.feature-detail-list { display:grid; gap:7px; padding-top:10px; }
+.feature-detail-item { display:grid; grid-template-columns:30px minmax(0,1fr); gap:8px; align-items:start; padding:9px; border:1px solid #e2e7e3; border-radius:9px; background:linear-gradient(110deg,#f4f7f4,#fff 68%); }
+.feature-detail-item > span { display:grid; place-items:center; width:25px; height:25px; border-radius:8px; background:#e7eee9; color:#426b54; font-size:.62rem; font-weight:800; }
+.feature-detail-item p { padding:1px 0 0; color:#505b65; font-size:.78rem; line-height:1.5; }
+.feature[data-feature="comparisons"] .feature-detail-item:nth-child(2) > span { background:#f8eadb; color:#955022; }
+.feature[data-feature="judges"] .feature-detail-item:nth-child(2) > span { background:#e6eef7; color:#315f83; }
+.feature[data-feature="shortcuts"] .feature-detail-item:nth-child(2) > span { background:#f2eafa; color:#72548e; }
 @media(max-width:760px) {
   .camera-shortcuts-label { display:none; }
   .shortcut-grid { grid-template-columns:minmax(0,1fr); padding:8px; }

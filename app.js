@@ -23,6 +23,36 @@ const notebook = createNotebookModel({ teams, speakers });
 let ranges = scoreRangesByLang.es;
 
 const byId = (id) => document.getElementById(id);
+const homeFeatureDetails = {
+  comparisons: {
+    es: ["Elige una de las seis parejas entre AG, AO, BG y BO. La app abre ambas cámaras para leer las notas enfrentadas y sus etiquetas en contexto.", "Sigue la ronda discurso a discurso con ← y →; usa ↑ y ↓ para pasar a otra comparativa. En el panel inferior aparecen choques con su autor y fragmento original, un campo de justificación y un resultado por decidir o el equipo que prevalece.", "Puedes agrupar versiones repetidas del mismo choque, registrar conclusiones y exportar el análisis con la ronda."],
+    en: ["Choose one of the six pairings among AG, AO, BG, and BO. The app opens both cameras so you can read opposing notes and their tags in context.", "Follow speeches with ← and →; use ↑ and ↓ to move to another comparison. The lower panel lists clashes with their speaker and source quote, a justification field, and a result selector.", "You can group repeated versions of a clash, record takeaways, and export the analysis with the round."]
+  },
+  judges: {
+    es: ["Asigna los puestos 1–4 a los cuatro equipos en cada panel. Puedes hacer clic en un número y luego en un equipo, o arrastrar el puesto a su casilla.", "Cada juez activo que completa sus cuatro puestos cuenta en la mayoría. Panelistas y trainees también votan; si hay empate, solo el juez principal desempata. Sin principal, el empate queda abierto.", "La app muestra las seis comparaciones de equipos, el orden de discusión por impacto y diferencia de votos, y advierte si hay ciclos o contradicciones antes de fijar posiciones finales.", "Un panel incompleto se omite hasta asignar todos sus puestos. Solo puede haber un juez principal."] ,
+    en: ["Assign places 1–4 to the four teams on each panel. Click a number and then a team, or drag the place onto its tile.", "Every active judge who assigns all four places counts toward the majority. Panelists and trainees vote too; only the Chair breaks a tie. Without a Chair, the tie stays open.", "The app shows all six team comparisons, ranks discussion by impact and vote difference, and warns about cycles or contradictions before settling final places.", "An incomplete panel is omitted until all places are assigned. There can only be one Chair."]
+  },
+  shortcuts: {
+    es: ["/ o Alt+L abre etiquetas; Ctrl+1…9 aplica la etiqueta numerada; @ busca menciones. Tres espacios abren etiquetas sobre la línea actual.", "Shift+Enter continúa dentro de una etiqueta; Enter sale de un nivel; Esc termina la escritura o vuelve a la vista general.", "Con el foco fuera de campos editables: ← → recorre discursos, ↑ ↓ cambia comparativas y Esc vuelve a la vista general. En Mac, Ctrl sigue siendo Control, no Command.", "Los atajos de etiqueta necesitan una nota activa o texto seleccionado. @ y tres espacios requieren escribir en una nota; la navegación no funciona mientras escribes en un campo."] ,
+    en: ["/ or Alt+L opens tags; Ctrl+1…9 applies a numbered tag; @ searches mentions. Three spaces open tags for the current line.", "Shift+Enter continues inside a tag; Enter exits one level; Esc ends tagged writing or returns to overview.", "With focus outside editable fields: ← → moves between speeches, ↑ ↓ changes comparisons, and Esc returns to overview. On Mac, use Control, not Command.", "Tag shortcuts need an active note or selected text. @ and three spaces need active note typing; navigation is unavailable while typing in a field."]
+  }
+};
+
+function fillHomeFeatureDetails() {
+  for (const feature of document.querySelectorAll(".feature[data-feature]")) {
+    const panel = feature.querySelector(".feature-detail-list");
+    const details = homeFeatureDetails[feature.dataset.feature];
+    if (!panel || !details) continue;
+    panel.replaceChildren(...details[lang].map((copy, index) => {
+      const item = document.createElement("div");
+      item.className = "feature-detail-item";
+      item.innerHTML = `<span>${String(index + 1).padStart(2, "0")}</span><p></p>`;
+      item.querySelector("p").textContent = copy;
+      return item;
+    }));
+  }
+}
+
 for (const [index, feature] of [...document.querySelectorAll(".feature")].entries()) {
   const description = feature.querySelector(":scope > p");
   if (!description) continue;
@@ -32,8 +62,10 @@ for (const [index, feature] of [...document.querySelectorAll(".feature")].entrie
   summary.textContent = "Ver cómo funciona";
   details.setAttribute("aria-label", `Detalle de ${feature.querySelector("h3")?.textContent ?? `función ${index + 1}`}`);
   details.append(summary, description);
+  if (feature.dataset.feature) details.append(Object.assign(document.createElement("div"), { className: "feature-detail-list" }));
   feature.append(details);
 }
+fillHomeFeatureDetails();
 const layout = byId("layout");
 byId("workspace-settings").open = !matchMedia("(max-width: 620px)").matches;
 const clearDialog = byId("clear-dialog");
@@ -3239,6 +3271,7 @@ function renderShortcutHelp() {
 }
 
 function applyStaticLanguage() {
+  fillHomeFeatureDetails();
   const en = lang === "en";
   const txt = (selector, es, enText) => {
     const el = typeof selector === "string" ? document.querySelector(selector) : selector;
