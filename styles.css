@@ -1537,12 +1537,9 @@
 .shortcut-demo span { overflow:hidden; color:#525b65; font-size:.53rem; text-overflow:ellipsis; white-space:nowrap; }
 .shortcut-demo kbd { display:inline-block; margin-right:2px; padding:1px 4px; border:1px solid #d8dde0; border-bottom-width:2px; border-radius:4px; background:#fff; color:#334c62; font-size:.5rem; font-weight:800; }
 .feature-detail-list { display:grid; gap:7px; padding-top:10px; }
-.feature-detail-item { display:grid; grid-template-columns:30px minmax(0,1fr); gap:8px; align-items:start; padding:9px; border:1px solid #e2e7e3; border-radius:9px; background:linear-gradient(110deg,#f4f7f4,#fff 68%); }
-.feature-detail-item > span { display:grid; place-items:center; width:25px; height:25px; border-radius:8px; background:#e7eee9; color:#426b54; font-size:.62rem; font-weight:800; }
-.feature-detail-item p { padding:1px 0 0; color:#505b65; font-size:.78rem; line-height:1.5; }
-.feature[data-feature="comparisons"] .feature-detail-item:nth-child(2) > span { background:#f8eadb; color:#955022; }
-.feature[data-feature="judges"] .feature-detail-item:nth-child(2) > span { background:#e6eef7; color:#315f83; }
-.feature[data-feature="shortcuts"] .feature-detail-item:nth-child(2) > span { background:#f2eafa; color:#72548e; }
+.feature-copy { display:grid; gap:7px; margin-top:auto; padding-top:12px; }
+.feature-copy > p, .feature-detail-text { color:#59616b; font-size:.8rem; line-height:1.5; }
+.feature-detail-list { display:grid; gap:7px; }
 @media(max-width:760px) {
   .camera-shortcuts-label { display:none; }
   .shortcut-grid { grid-template-columns:minmax(0,1fr); padding:8px; }

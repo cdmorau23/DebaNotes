@@ -43,11 +43,10 @@ function fillHomeFeatureDetails() {
     const panel = feature.querySelector(".feature-detail-list");
     const details = homeFeatureDetails[feature.dataset.feature];
     if (!panel || !details) continue;
-    panel.replaceChildren(...details[lang].map((copy, index) => {
-      const item = document.createElement("div");
-      item.className = "feature-detail-item";
-      item.innerHTML = `<span>${String(index + 1).padStart(2, "0")}</span><p></p>`;
-      item.querySelector("p").textContent = copy;
+    panel.replaceChildren(...details[lang].map((copy) => {
+      const item = document.createElement("p");
+      item.className = "feature-detail-text";
+      item.textContent = copy;
       return item;
     }));
   }
@@ -56,14 +55,12 @@ function fillHomeFeatureDetails() {
 for (const [index, feature] of [...document.querySelectorAll(".feature")].entries()) {
   const description = feature.querySelector(":scope > p");
   if (!description) continue;
-  const details = document.createElement("details");
-  details.className = "feature-details";
-  const summary = document.createElement("summary");
-  summary.textContent = "Ver cómo funciona";
-  details.setAttribute("aria-label", `Detalle de ${feature.querySelector("h3")?.textContent ?? `función ${index + 1}`}`);
-  details.append(summary, description);
-  if (feature.dataset.feature) details.append(Object.assign(document.createElement("div"), { className: "feature-detail-list" }));
-  feature.append(details);
+  const content = document.createElement("div");
+  content.className = "feature-copy";
+  content.setAttribute("aria-label", `Detalle de ${feature.querySelector("h3")?.textContent ?? `función ${index + 1}`}`);
+  content.append(description);
+  if (feature.dataset.feature) content.append(Object.assign(document.createElement("div"), { className: "feature-detail-list" }));
+  feature.append(content);
 }
 fillHomeFeatureDetails();
 const layout = byId("layout");
