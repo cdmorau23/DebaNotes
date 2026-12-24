@@ -1494,3 +1494,38 @@
 .workspace[data-tools="closed"] .brand-controls :is(#language-toggle,#fullscreen-toggle,#toggle-tools) { grid-row:auto; }
 .shortcut-dialog-note { color:var(--muted); }
 .command-option.label-option .label-emoji { flex:0 0 auto; }
+.camera-shortcuts { display:inline-flex; flex:0 0 auto; align-items:center; gap:4px; margin-left:4px; color:color-mix(in srgb,var(--team) 68%,#67706b); font:600 .61rem/1 system-ui,sans-serif; }
+.camera-shortcuts[hidden] { display:none; }
+.camera-shortcuts-label { white-space:nowrap; }
+.camera-shortcuts-button { display:inline-grid; place-items:center; flex:0 0 19px; width:19px; height:19px; padding:0; border:1px solid color-mix(in srgb,var(--team-edge) 75%,#a9afa9); border-radius:50%; background:#ffffff80; color:var(--team); font:800 .7rem/1 system-ui,sans-serif; }
+.camera-shortcuts-button:hover { border-color:var(--team); background:#fff; }
+.team-title .team-summary { margin-left:auto; }
+.notes:empty::before { content:"/ etiquetas, @ menciones, Ctrl+1…9, Alt+L, tres espacios, Shift+Enter, Enter, Esc, ← → discursos, ↑ ↓ comparativas"; display:block; padding:1px 2px; color:#858a84; opacity:.88; font:500 .76rem/1.35 system-ui,sans-serif; pointer-events:none; }
+#shortcuts-dialog { width:min(860px,calc(100vw - 28px)); }
+#shortcuts-dialog .dialog-body { max-height:min(74vh,760px); overflow:auto; padding:17px 19px 21px; background:#f5f7f5; }
+.help-content { display:grid; align-content:start; gap:10px; }
+.shortcut-intro { padding:3px 2px 5px; color:#5e6770; font-size:.86rem; }
+.shortcut-section { overflow:hidden; border:1px solid #dce2df; border-radius:12px; background:#fff; box-shadow:0 3px 12px #263d3208; }
+.shortcut-section > summary { display:flex; align-items:center; justify-content:space-between; min-height:47px; padding:10px 14px; color:#28374a; font-size:.94rem; font-weight:760; cursor:pointer; list-style:none; }
+.shortcut-section > summary::-webkit-details-marker { display:none; }
+.shortcut-section > summary::after { content:"＋"; display:grid; place-items:center; width:24px; height:24px; border-radius:50%; background:#eef2ef; color:#3e6554; font-size:.88rem; }
+.shortcut-section[open] > summary { border-bottom:1px solid #e7ebe8; background:linear-gradient(90deg,#edf4ef,#fff 70%); }
+.shortcut-section[open] > summary::after { content:"−"; }
+.shortcut-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; padding:11px; }
+.shortcut-card { display:grid; grid-template-columns:minmax(90px,auto) minmax(0,1fr); align-items:start; gap:10px; min-width:0; padding:11px; border:1px solid #e5e9e6; border-left:3px solid #8da3b5; border-radius:9px; background:#fff; }
+.shortcut-card[data-tone="blue"] { border-left-color:#4a789b; background:linear-gradient(120deg,#f0f6fa,#fff 44%); }
+.shortcut-card[data-tone="violet"] { border-left-color:#8872ad; background:linear-gradient(120deg,#f5f1fa,#fff 44%); }
+.shortcut-card[data-tone="green"] { border-left-color:#54856d; background:linear-gradient(120deg,#eff7f1,#fff 44%); }
+.shortcut-card[data-tone="orange"] { border-left-color:#b57636; background:linear-gradient(120deg,#fbf4e9,#fff 44%); }
+.shortcut-card[data-tone="rose"] { border-left-color:#ad6471; background:linear-gradient(120deg,#fbf0f2,#fff 44%); }
+.shortcut-card[data-tone="neutral"] { border-left-color:#7c858d; background:linear-gradient(120deg,#f1f3f4,#fff 44%); }
+.shortcut-keys { display:flex; flex-wrap:wrap; gap:4px; }
+.shortcut-keys kbd { padding:3px 6px; border:1px solid #d8dde0; border-bottom-width:2px; border-radius:5px; background:#fff; color:#303b4b; font-size:.67rem; font-weight:750; white-space:nowrap; }
+.shortcut-card h3 { margin:0 0 4px; color:#303744; font-size:.81rem; line-height:1.25; }
+.shortcut-card p { color:#5e6570; font-size:.75rem; line-height:1.45; }
+@media(max-width:760px) {
+  .camera-shortcuts-label { display:none; }
+  .shortcut-grid { grid-template-columns:minmax(0,1fr); padding:8px; }
+  .shortcut-card { grid-template-columns:minmax(90px,auto) minmax(0,1fr); }
+  #shortcuts-dialog .dialog-body { max-height:calc(100dvh - 95px); padding:11px; }
+}

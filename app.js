@@ -466,15 +466,6 @@ function createSpeaker(speaker) {
   fields.append(name, score, info, tip, focus);
   header.append(heading, fields);
 
-  const notesTools = element("div", "notes-tools");
-  notesTools.append(element("span", "", t("Aprende atajos", "Learn shortcuts")));
-  const shortcutHelp = element("button", "notes-shortcut-help", "?");
-  shortcutHelp.type = "button";
-  shortcutHelp.setAttribute("aria-label", t("Ver todos los atajos de teclado", "View all keyboard shortcuts"));
-  shortcutHelp.title = shortcutHelp.getAttribute("aria-label");
-  shortcutHelp.addEventListener("pointerdown", (event) => event.preventDefault());
-  shortcutHelp.addEventListener("click", () => { renderShortcutHelp(); byId("shortcuts-dialog").showModal(); });
-  notesTools.append(shortcutHelp);
   const notes = element("div", "notes");
   notes.contentEditable = "true";
   notes.setAttribute("role", "textbox");
@@ -487,7 +478,7 @@ function createSpeaker(speaker) {
   notes.addEventListener("blur", () => { spaceRun = null; plainAfterLabel = null; });
   notes.addEventListener("drop", (event) => event.preventDefault());
   notes.addEventListener("input", (event) => {
-    notesTools.hidden = notes.textContent.length > 0;
+    syncCameraShortcutControls();
     savedSelection = null;
     updateMirroredPois();
     if (view === "comparacion") renderArgumentLinks();
@@ -513,11 +504,9 @@ function createSpeaker(speaker) {
     if (!event.target.closest(".notes, .score-info")) savedSelection = null;
     if (event.target === notes && typing && typing.editor !== notes) setTyping(null);
   });
-  const notesEditor = element("div", "notes-editor");
-  notesEditor.append(notesTools, notes);
-  card.append(header, notesEditor, filtered);
+  card.append(header, notes, filtered);
 
-  const record = { card, name, score, info, tip, focus, notes, notesTools, filtered };
+  const record = { card, name, score, info, tip, focus, notes, filtered };
   score.addEventListener("input", () => {
     updateScore(record);
     updateRankings();
@@ -561,6 +550,13 @@ function createTeam(code, members) {
   teamSummaryControl.addEventListener("keydown", (event) => {
     if (event.key === "Enter" || event.key === " ") { event.preventDefault(); choosePosition(); }
   });
+  const shortcuts = element("span", "camera-shortcuts");
+  const shortcutsLabel = element("span", "camera-shortcuts-label", t("Aprende atajos", "Shortcuts"));
+  const shortcutsButton = iconButton("?", t("Ver todos los atajos de teclado", "View all keyboard shortcuts"), "camera-shortcuts-button");
+  shortcutsButton.addEventListener("pointerdown", (event) => event.preventDefault());
+  shortcutsButton.addEventListener("click", () => { renderShortcutHelp(); byId("shortcuts-dialog").showModal(); });
+  shortcuts.append(shortcutsLabel, shortcutsButton);
+  title.append(shortcuts);
   if (members.length === 2) {
     const expanded = view === "camara";
     const description = expanded ? t("Contraer cámara", "Collapse team") : t("Expandir cámara", "Expand team");
@@ -583,6 +579,7 @@ function createTeam(code, members) {
   const speakerCards = members.map((id) => cards.get(id).card);
   content.append(...speakerCards);
   team.append(title, poiList, content);
+  syncCameraShortcutControls();
 
   if (speakerCards.length === 2) {
     const teamSizes = getSizes(`${view}-${code}`, 2);
@@ -1491,11 +1488,20 @@ function setTyping(editor, label) {
   spaceRun = null;
   plainAfterLabel = null;
   typing = editor && label ? { editor, label } : null;
-  for (const record of cards.values()) {
-    record.notesTools.hidden = record.notes.textContent.length > 0 || (typing?.editor === record.notes && Boolean(typing.label));
-  }
+  syncCameraShortcutControls();
   for (const button of byId("labels").querySelectorAll(".label-button")) {
     button.setAttribute("aria-pressed", String(button.dataset.label === typing?.label));
+  }
+}
+
+function syncCameraShortcutControls() {
+  for (const team of document.querySelectorAll(".team")) {
+    const occupied = (teams[team.dataset.team]?.speakers ?? []).some((id) => {
+      const record = cards.get(id);
+      return record && (record.notes.textContent.length > 0 || typing?.editor === record.notes);
+    });
+    const controls = team.querySelector(".camera-shortcuts");
+    if (controls) controls.hidden = occupied;
   }
 }
 
@@ -2940,9 +2946,9 @@ function clearNotes() {
     record.name.value = "";
     record.score.value = "";
     record.notes.replaceChildren();
-    record.notesTools.hidden = false;
     updateScore(record);
   }
+  syncCameraShortcutControls();
   lastSpeaker = null;
   focusedId = null;
   byId("motion").value = "";
@@ -3198,31 +3204,38 @@ function renderHelp() {
 }
 
 function renderShortcutHelp() {
-  byId("shortcuts-content").innerHTML = lang === "en" ? `
-    <h3>Tag controls inside a speech note</h3>
-    <p><strong>/</strong> opens the tag picker. Choose a row to start typing with that tag, or select text first to apply the tag to the selection. <strong>Alt+L</strong> is an alternate shortcut. The picker supports name search, arrow-key navigation and the number shown at the left. The shortcut is disabled while a dialog or tag picker is already open, and filters must be cleared before editing notes.</p>
-    <p><strong>Ctrl+1 … Ctrl+9</strong> directly starts the tag with that number when the caret is in a speech note, or applies it to the selected note text. The number follows the current tag order in the sidebar. On Mac, use Control for tag shortcuts; Command is not bound to tags. These shortcuts do not run while a text field or search box has focus.</p>
-    <p><strong>@</strong> opens linked-mention search while typing in notes. Search for a team, speaker or argument, then press Enter to insert a linked reference. The destination follows the source note and its team context.</p>
-    <p><strong>Three spaces</strong>: after two spaces in a note, a third opens the tag picker for the current line. If you are already typing inside a tag, it ends that tag. It only triggers after spaces, does not replace a tag already on that line, and is separate from the slash shortcut.</p>
-    <p><strong>Shift+Enter</strong> keeps the current tag open and inserts a line break; inside a boxed tag it adds another point. <strong>Enter</strong> ends the current tag. With nested tags, each Enter leaves one level, starting with the innermost tag. <strong>Esc</strong> ends tag typing or returns focus to the active speech/view.</p>
-    <h3>Nested tags</h3>
-    <p>To nest one tag inside another, place the caret inside the outer tag and use <strong>/</strong> or <strong>Ctrl+number</strong>, then choose the inner tag. Text you type belongs to the inner tag. Press Enter once to leave the inner tag and continue in the outer tag; press it again to leave the outer tag. Selecting text already tagged and applying a new tag also nests it.</p>
-    <h3>Move around the debate</h3>
-    <p>With focus outside a text field, note editor or dialog, use <strong>← / →</strong> to move to the previous or next speech. In comparison view, <strong>↑ / ↓</strong> moves through available team comparisons. <strong>Esc</strong> returns to the overview. The bottom navigation arrows perform the same speech movement when activated by click, Enter or Space.</p>
-    <h3>When shortcuts are available</h3>
-    <p>Keyboard navigation is handled by the page only when a dialog is closed and focus is not in an editable field. Tag shortcuts need a current note caret or selected note text; mention and three-space shortcuts require typing in a note. Clearing active filters restores note editing.</p>` : `
-    <h3>Controles de etiqueta dentro de una nota</h3>
-    <p><strong>/</strong> abre el selector de etiquetas. Elige una fila para empezar a escribir con esa etiqueta, o selecciona texto primero para etiquetar la selección. <strong>Alt+L</strong> es un atajo alternativo. El selector permite buscar por nombre, recorrer con flechas y elegir con el número de la izquierda. No se abre si ya hay un diálogo o selector abierto; para editar notas, primero quita los filtros.</p>
-    <p><strong>Ctrl+1 … Ctrl+9</strong> inicia directamente la etiqueta con ese número si el cursor está en una nota, o la aplica al texto seleccionado. El número sigue el orden actual de las etiquetas en la barra lateral. En Mac usa Control para estos atajos; Command no está vinculado a etiquetas. No se activan mientras el foco esté en un campo de texto o búsqueda.</p>
-    <p><strong>@</strong> abre el buscador de menciones mientras escribes en notas. Busca un equipo, orador o argumento y pulsa Enter para insertar una referencia vinculada. El destino se ajusta a la nota de origen y su contexto de equipo.</p>
-    <p><strong>Tres espacios</strong>: después de dos espacios en una nota, el tercero abre el selector de etiquetas sobre la línea actual. Si ya escribes dentro de una etiqueta, la cierra. Solo se activa después de espacios, no reemplaza una etiqueta ya presente en esa línea y es independiente del atajo de barra.</p>
-    <p><strong>Shift+Enter</strong> mantiene abierta la etiqueta actual e inserta un salto de línea; dentro de una etiqueta de bloque agrega otro punto. <strong>Enter</strong> termina la etiqueta actual. Con etiquetas anidadas, cada Enter sale de un nivel, empezando por la etiqueta interior. <strong>Esc</strong> termina la escritura con etiqueta o devuelve el foco al discurso o vista activa.</p>
-    <h3>Etiquetas dentro de etiquetas</h3>
-    <p>Para anidar una etiqueta dentro de otra, deja el cursor dentro de la etiqueta exterior y usa <strong>/</strong> o <strong>Ctrl+número</strong>; después elige la etiqueta interior. Lo que escribas queda dentro de la etiqueta nueva. Pulsa Enter una vez para salir de la interior y seguir en la exterior; púlsalo otra vez para salir de la exterior. Si seleccionas texto ya etiquetado y aplicas otra etiqueta, también queda anidada.</p>
-    <h3>Recorrer el debate</h3>
-    <p>Con el foco fuera de un campo de texto, editor de notas o diálogo, usa <strong>← / →</strong> para ir al discurso anterior o siguiente. En vista comparativa, <strong>↑ / ↓</strong> recorre las comparativas disponibles entre equipos. <strong>Esc</strong> vuelve a la vista general. Las flechas de navegación inferiores realizan el mismo movimiento al activarlas con clic o Enter/espacio.</p>
-    <h3>Cuándo se activan</h3>
-    <p>La navegación por teclado funciona con los diálogos cerrados y el foco fuera de campos editables. Los atajos de etiqueta necesitan el cursor actual o texto seleccionado en una nota; menciones y triple espacio requieren escribir dentro de una nota. Quita los filtros activos para volver a editar notas.</p>`;
+  const en = lang === "en";
+  const group = (title, body, open = false) => `<details class="shortcut-section"${open ? " open" : ""}><summary>${title}</summary><div class="shortcut-grid">${body}</div></details>`;
+  const item = (keys, title, description, color) => `<article class="shortcut-card" data-tone="${color}"><div class="shortcut-keys">${keys.split("|").map((key) => `<kbd>${key}</kbd>`).join("")}</div><div><h3>${title}</h3><p>${description}</p></div></article>`;
+  byId("shortcuts-content").innerHTML = en ? `
+    <p class="shortcut-intro">Quick reference for writing, tagging, and moving through a round. Open a section for details and edge cases.</p>
+    ${group("Write and tag", [
+      item("/|Alt+L", "Open tags", "Open the tag picker. Search by name, move with ↑ / ↓, or choose the number shown beside a tag. Choose a tag to start typing, or select text first to wrap it. The picker does not open over another dialog or picker.", "blue"),
+      item("Ctrl+1 … Ctrl+9", "Apply a numbered tag", "Starts the tag in a note or applies it to selected note text. Numbers follow the current sidebar order. Use Control on Mac; Command is not mapped. It does not run while a text field or search box has focus.", "violet"),
+      item("@", "Link a mention", "While writing in a note, search for a team, speaker, or argument and press Enter. The reference stays linked to the source note and its team context.", "green"),
+      item("Space × 3", "Tag the current line", "After two spaces in a note, the third opens the tag picker for that line. Inside an active tag, it closes that tag instead. It only triggers after spaces and does not replace a tag already on the line.", "orange"),
+      item("Shift+Enter|Enter|Esc", "Continue or finish a tag", "Shift+Enter adds a line while keeping the tag open; in a block tag it adds another point. Enter closes one tag level. Esc ends tag typing or returns focus to the active speech.", "rose")
+    ].join(""), true)}
+    ${group("Nested tags", item("/ or Ctrl+number", "Add a tag inside another", "Place the caret inside the outer tag, open another tag, then choose the inner one. New text belongs to the inner tag. Enter exits one level at a time, starting from the innermost. Applying a tag to selected text that is already tagged also nests it." , "violet"))}
+    ${group("Move through the debate", [
+      item("← / →", "Previous or next speech", "Use these arrows with dialogs closed and focus outside editable fields. The bottom navigation arrows do the same when clicked or activated with Enter / Space.", "blue"),
+      item("↑ / ↓", "Previous or next comparison", "In comparison view, move through the available team pairings. Esc returns to the overview.", "green")
+    ].join(""))}
+    ${group("When shortcuts work", item("Ready state", "Focus and filters matter", "Navigation needs dialogs closed and focus outside text fields and note editors. Tag shortcuts need a note caret or selected note text. @ and three spaces need active typing in a note. Clear filters to edit notes again.", "neutral"))}` : `
+    <p class="shortcut-intro">Guía rápida para escribir, etiquetar y recorrer la ronda. Abre una sección para ver el uso y sus casos especiales.</p>
+    ${group("Escritura y etiquetas", [
+      item("/|Alt+L", "Abrir etiquetas", "Abre el selector. Busca por nombre, recorre con ↑ / ↓ o elige el número de la izquierda. Elige una etiqueta para empezar a escribir o selecciona texto antes para envolverlo. No se abre sobre otro diálogo o selector.", "blue"),
+      item("Ctrl+1 … Ctrl+9", "Aplicar una etiqueta numerada", "Inicia la etiqueta en una nota o la aplica al texto seleccionado. Los números siguen el orden actual de la barra lateral. En Mac usa Control; Command no está vinculado. No funciona con el foco en campos o búsquedas.", "violet"),
+      item("@", "Vincular una mención", "Mientras escribes en una nota, busca un equipo, orador o argumento y pulsa Enter. La referencia queda vinculada a la nota de origen y al contexto de su equipo.", "green"),
+      item("Espacio × 3", "Etiquetar la línea actual", "Después de dos espacios en una nota, el tercero abre el selector para esa línea. Dentro de una etiqueta activa, la cierra. Solo se activa después de espacios y no reemplaza una etiqueta que ya esté en la línea.", "orange"),
+      item("Shift+Enter|Enter|Esc", "Continuar o terminar una etiqueta", "Shift+Enter inserta una línea y mantiene abierta la etiqueta; en una etiqueta de bloque agrega otro punto. Enter cierra un nivel. Esc termina la escritura con etiqueta o devuelve el foco al discurso activo.", "rose")
+    ].join(""), true)}
+    ${group("Etiquetas anidadas", item("/ o Ctrl+número", "Añadir una etiqueta dentro de otra", "Deja el cursor dentro de la etiqueta exterior, abre otra y elige la interior. El texto nuevo queda dentro de la etiqueta interior. Enter sale de un nivel por vez, empezando por la más interna. Aplicar una etiqueta a texto que ya estaba etiquetado también la anida.", "violet"))}
+    ${group("Recorrer el debate", [
+      item("← / →", "Discurso anterior o siguiente", "Usa estas flechas con los diálogos cerrados y el foco fuera de campos editables. Las flechas de navegación inferior hacen lo mismo al pulsarlas o activarlas con Enter / espacio.", "blue"),
+      item("↑ / ↓", "Comparativa anterior o siguiente", "En la vista comparativa, recorre los cruces disponibles entre equipos. Esc vuelve a la vista general.", "green")
+    ].join(""))}
+    ${group("Cuándo se activan", item("Estado listo", "El foco y los filtros importan", "La navegación requiere los diálogos cerrados y el foco fuera de campos y notas. Los atajos de etiquetas necesitan el cursor en una nota o texto seleccionado. @ y los tres espacios requieren escribir en una nota. Quita los filtros para volver a editar.", "neutral"))}`;
 }
 
 function applyStaticLanguage() {
@@ -3282,7 +3295,11 @@ function applyStaticLanguage() {
   document.querySelectorAll("#main-judge-role option, .judge-role-select option").forEach((option) => { option.textContent = roleLabels[option.value]; });
   document.querySelectorAll(".judge-role-field > span").forEach((label) => { if (label.id !== "main-judge-role-label") label.textContent = t("Tipo", "Type"); });
   txt("#judge-role-help", "Todos los jueces con cuatro posiciones cuentan en la mayoría. Trainee también vota; solo Principal desempata. Sin Principal, los empates quedan abiertos.", "All judges with four places set count toward the majority. Trainees also vote; only the Chair breaks ties. Without a Chair, ties stay unresolved.");
-  for (const record of cards.values()) { record.notesTools.firstElementChild.textContent = t("Aprende atajos", "Learn shortcuts"); record.notesTools.querySelector("button").setAttribute("aria-label", t("Ver todos los atajos de teclado", "View all keyboard shortcuts")); }
+  for (const button of document.querySelectorAll(".camera-shortcuts-button")) {
+    button.setAttribute("aria-label", t("Ver todos los atajos de teclado", "View all keyboard shortcuts"));
+    button.title = button.getAttribute("aria-label");
+  }
+  for (const label of document.querySelectorAll(".camera-shortcuts-label")) label.textContent = t("Aprende atajos", "Shortcuts");
   attr("#show-help", "aria-label", "Abrir manual de la aplicación", "Open app manual");
   attr("#show-help", "title", "Manual de la aplicación", "App manual");
   txt("#show-help .tool-text", "Manual", "Manual");
@@ -3721,9 +3738,9 @@ function restoreLocalRound(snapshot) {
     card.name.value = values.name ?? "";
     card.score.value = values.score ?? "";
     card.notes.innerHTML = values.notes ?? "";
-    card.notesTools.hidden = card.notes.textContent.length > 0;
     updateScore(card);
   }
+  syncCameraShortcutControls();
 
   judgeStrip.replaceChildren();
   judgePanels.length = 0;
