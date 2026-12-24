@@ -861,7 +861,7 @@ let plainAfterLabel = null;
 let command = null;
 const filters = new Set();
 const rankings = Array(4).fill(null);
-let selectedMainRank = null;
+let mainJudgeRole = "principal";
 let editingLabel = null;
 let customLabelCount = 0;
 let localSaveReady = false;
@@ -991,6 +991,15 @@ function createSpeaker(speaker) {
   fields.append(name, score, info, tip, focus);
   header.append(heading, fields);
 
+  const notesTools = element("div", "notes-tools");
+  notesTools.append(element("span", "", t("Aprende atajos", "Learn shortcuts")));
+  const shortcutHelp = element("button", "notes-shortcut-help", "?");
+  shortcutHelp.type = "button";
+  shortcutHelp.setAttribute("aria-label", t("Ver todos los atajos de teclado", "View all keyboard shortcuts"));
+  shortcutHelp.title = shortcutHelp.getAttribute("aria-label");
+  shortcutHelp.addEventListener("pointerdown", (event) => event.preventDefault());
+  shortcutHelp.addEventListener("click", () => { renderShortcutHelp(); byId("shortcuts-dialog").showModal(); });
+  notesTools.append(shortcutHelp);
   const notes = element("div", "notes");
   notes.contentEditable = "true";
   notes.setAttribute("role", "textbox");
@@ -1003,6 +1012,7 @@ function createSpeaker(speaker) {
   notes.addEventListener("blur", () => { spaceRun = null; plainAfterLabel = null; });
   notes.addEventListener("drop", (event) => event.preventDefault());
   notes.addEventListener("input", (event) => {
+    notesTools.hidden = notes.textContent.length > 0;
     savedSelection = null;
     updateMirroredPois();
     if (view === "comparacion") renderArgumentLinks();
@@ -1028,9 +1038,9 @@ function createSpeaker(speaker) {
     if (!event.target.closest(".notes, .score-info")) savedSelection = null;
     if (event.target === notes && typing && typing.editor !== notes) setTyping(null);
   });
-  card.append(header, notes, filtered);
+  card.append(header, notesTools, notes, filtered);
 
-  const record = { card, name, score, info, tip, focus, notes, filtered };
+  const record = { card, name, score, info, tip, focus, notes, notesTools, filtered };
   score.addEventListener("input", () => {
     updateScore(record);
     updateRankings();
@@ -1069,7 +1079,7 @@ function createTeam(code, members) {
   const teamSummaryControl = title.querySelector(".team-summary");
   teamSummaryControl.setAttribute("role", "button");
   teamSummaryControl.tabIndex = 0;
-  const choosePosition = () => selectedMainRank === null ? openPositionsDialog() : assignMainRank(code, selectedMainRank);
+  const choosePosition = () => openPositionsDialog();
   teamSummaryControl.addEventListener("click", (event) => { event.stopPropagation(); choosePosition(); });
   teamSummaryControl.addEventListener("keydown", (event) => {
     if (event.key === "Enter" || event.key === " ") { event.preventDefault(); choosePosition(); }
@@ -1325,6 +1335,7 @@ const rankDragType = "application/x-bp-rank";
 const comparisonDragType = "application/x-bp-comparison";
 
 
+const sidebarRankBoard = createRankBoard({ list: byId("rank-list"), pool: byId("sidebar-rank-pool"), positions: rankings, dragType: rankDragType, onChange: updateRankings, teams, t, teamCode, element, draggable, dropTarget });
 const dialogRankBoard = createRankBoard({ list: byId("dialog-rank-list"), pool: byId("dialog-rank-pool"), positions: rankings, dragType: rankDragType, onChange: updateRankings, teams, t, teamCode, element, draggable, dropTarget });
 const positionsDialog = byId("positions-dialog");
 const judgeStrip = byId("judge-strip");
@@ -1336,52 +1347,15 @@ function judgeDefaultName(number) { return t(`Juez ${number}`, `Judge ${number}`
 function judgeName(judge) { return judge.custom ? judge.name : judgeDefaultName(judge.number); }
 
 function openPositionsDialog() {
-  selectedMainRank = null;
   updateRankings();
   if (!positionsDialog.open) positionsDialog.showModal();
 }
 
 function renderSidebarRankings(conflicts = new Set()) {
-  const list = byId("rank-list");
-  list.replaceChildren();
-  rankings.forEach((code, position) => {
-    const button = element("button", "rank-tile rank-summary" + (code ? "" : " is-empty"));
-    button.type = "button";
-    if (code) {
-      button.dataset.team = code;
-      button.dataset.place = position + 1;
-      button.toggleAttribute("data-conflict", conflicts.has(code));
-      button.title = t(`${position + 1}.º puesto · ${teamCode(code)} · ${teams[code].name}`, `Place ${position + 1} · ${teamCode(code)} · ${teams[code].name}`);
-      button.append(element("span", "", teamCode(code)), element("span", "rank-number", position + 1));
-    } else {
-      button.title = t(`${position + 1}.º puesto · Sin asignar`, `Place ${position + 1} · Unassigned`);
-      button.append(element("span", "rank-number", position + 1), element("span", "", "—"));
-    }
-    button.setAttribute("aria-label", selectedMainRank === position
-      ? t(`${position + 1}.º puesto seleccionado`, `Place ${position + 1} selected`)
-      : t(`Seleccionar ${position + 1}.º puesto`, `Select place ${position + 1}`));
-    button.setAttribute("aria-pressed", String(selectedMainRank === position));
-    button.addEventListener("click", () => {
-      selectedMainRank = selectedMainRank === position ? null : position;
-      byId("sidebar-rank-note").textContent = selectedMainRank === null
-        ? t("Selecciona un puesto y luego un equipo para asignar.", "Select a place, then a team to assign it.")
-        : t(`Puesto ${position + 1} seleccionado · pulsa el encabezado de un equipo.`, `Place ${position + 1} selected · choose a team heading.`);
-      updateRankings();
-    });
-    list.append(button);
-  });
+  sidebarRankBoard.render(conflicts);
 }
 
 byId("open-positions").addEventListener("click", openPositionsDialog);
-
-function assignMainRank(code, position) {
-  const source = rankings.indexOf(code);
-  if (source >= 0) rankings[source] = position >= 0 ? rankings[position] : null;
-  if (position >= 0) rankings[position] = code;
-  selectedMainRank = null;
-  byId("sidebar-rank-note").textContent = t("Selecciona un puesto y luego un equipo para asignar.", "Select a place, then a team to assign it.");
-  updateRankings();
-}
 
 function refreshJudgeLabels(judge) {
   const name = judgeName(judge);
@@ -1394,6 +1368,24 @@ function refreshJudgeLabels(judge) {
   judge.pool.setAttribute("aria-label", t(`Puestos libres · ${name}`, `Open places · ${name}`));
   judge.field.placeholder = t("Nombre del juez", "Judge name");
   judge.field.setAttribute("aria-label", t(`Nombre · ${name}`, `Name · ${name}`));
+  judge.roleSelect?.setAttribute("aria-label", t(`Tipo de juez · ${name}`, `Judge type · ${name}`));
+}
+
+function setJudgeRole(judge, role, control) {
+  const existingPrincipal = judge
+    ? (mainJudgeRole === "principal" ? "main" : judgePanels.find((candidate) => candidate !== judge && candidate.role === "principal"))
+    : judgePanels.find((candidate) => candidate.role === "principal");
+  if (role === "principal" && existingPrincipal) {
+    control.value = judge ? judge.role : mainJudgeRole;
+    byId("judge-role-status").textContent = t("Ya hay un juez principal. Cámbialo primero para asignar otro.", "A principal judge is already set. Change that role first to assign another.");
+    return;
+  }
+  byId("judge-role-status").textContent = "";
+  if (judge) judge.role = role;
+  else mainJudgeRole = role;
+  byId("main-judge-role").value = mainJudgeRole;
+  for (const panelist of judgePanels) if (panelist.roleSelect) panelist.roleSelect.value = panelist.role;
+  updateRankings();
 }
 
 function addJudgePanel(open = false, preferredNumber = null) {
@@ -1417,9 +1409,20 @@ function addJudgePanel(open = false, preferredNumber = null) {
   const field = element("input", "judge-input");
   field.type = "text";
   field.maxLength = 60;
+  const roleField = element("label", "judge-role-field");
+  roleField.append(element("span", "", t("Tipo", "Type")));
+  const roleSelect = element("select", "judge-role-select");
+  for (const [value, label] of [["panelista", t("Panelista", "Panelist")], ["principal", t("Principal", "Chair")], ["trainee", "Trainee"]]) {
+    const option = element("option", "", label);
+    option.value = value;
+    roleSelect.append(option);
+  }
+  roleSelect.setAttribute("aria-label", t(`Tipo de juez · J${number}`, `Judge type · J${number}`));
+  roleField.append(roleSelect);
   const remove = iconButton("×", "", "judge-remove");
-  const judge = { number, name: "", custom: false, ranks, panel, toggle, caption, field, remove, list, pool };
+  const judge = { number, name: "", custom: false, role: "panelista", ranks, panel, toggle, caption, field, roleSelect, remove, list, pool };
   refreshJudgeLabels(judge);
+  roleSelect.addEventListener("change", () => setJudgeRole(judge, roleSelect.value, roleSelect));
   field.addEventListener("input", () => {
     judge.custom = Boolean(field.value.trim());
     judge.name = field.value.trim();
@@ -1437,7 +1440,7 @@ function addJudgePanel(open = false, preferredNumber = null) {
     updateRankings();
   });
   actions.append(field, remove);
-  body.append(actions, list, pool);
+  body.append(actions, roleField, list, pool);
   panel.append(toggle, body);
   judgePanels.push(judge);
   judgeStrip.append(panel);
@@ -1480,11 +1483,14 @@ function exportJudgePositions(body) {
 addJudgeButton.addEventListener("click", () => addJudgePanel(true));
 addJudgeButton.addEventListener("click", updateRankings);
 resetJudgePanels();
+byId("main-judge-role").addEventListener("change", (event) => setJudgeRole(null, event.currentTarget.value, event.currentTarget));
 
 function updateRankings() {
-  byId("sidebar-rank-note").textContent = selectedMainRank === null
-    ? t("Selecciona un puesto y luego un equipo para asignar.", "Select a place, then a team to assign it.")
-    : t(`Puesto ${selectedMainRank + 1} seleccionado · pulsa el encabezado de un equipo.`, `Place ${selectedMainRank + 1} selected · choose a team heading.`);
+  byId("sidebar-rank-note").textContent = t("Arrastra un equipo a otra posición o pulsa un número y luego un equipo.", "Drag a team to another place or tap a number, then a team.");
+  const hasChair = mainJudgeRole === "principal" || judgePanels.some((judge) => judge.role === "principal");
+  byId("judge-role-help").textContent = hasChair
+    ? t("Principal, Panelista y Trainee cuentan en la mayoría si tienen los cuatro puestos. Solo Principal desempata.", "Chair, Panelist and Trainee all count in the majority once all four places are set. Only the Chair breaks ties.")
+    : t("Todos los roles cuentan con cuatro puestos completos. No hay Principal: los empates quedan sin resolver.", "All roles count with four places set. No Chair is assigned, so ties remain unresolved.");
   const totals = teamScores();
   const { conflicts, tied } = rankWarnings(totals);
   renderSidebarRankings(conflicts);
@@ -1515,9 +1521,7 @@ function updateRankings() {
     summary.append(element("span", "", `Σ ${sum}${conflicts.has(code) ? " ⚠" : ""}`));
     summary.title = conflicts.has(code) ? t("Suma incompatible con la posición", "Sum incompatible with position") :
       (totals[code].total === null ? t("Suma pendiente de completar", "Sum pending completion") : t("Posición y suma de speaks", "Position and speaker points sum"));
-    summary.setAttribute("aria-label", selectedMainRank === null
-      ? t(`${teamCode(code)}: posición actual ${position}, pulsa para abrir el juez principal`, `${teamCode(code)}: current place ${position}, press to edit main judge`)
-      : t(`Asignar puesto ${selectedMainRank + 1} a ${teamCode(code)}`, `Assign place ${selectedMainRank + 1} to ${teamCode(code)}`));
+    summary.setAttribute("aria-label", t(`${teamCode(code)}: posición actual ${position}, pulsa para abrir los puestos`, `${teamCode(code)}: current place ${position}, press to open rankings`));
     summary.toggleAttribute("data-conflict", conflicts.has(code));
   }
   renderCallAnalysis();
@@ -1529,8 +1533,8 @@ function currentJudgeRecords() {
     const index = ranks.indexOf(code);
     return [code, index < 0 ? null : index + 1];
   }));
-  const records = [{ name: t("Juez principal", "Main judge"), role: "principal", positions: toPositions(rankings) }];
-  for (const judge of judgePanels) records.push({ name: judgeName(judge), role: "panelista", positions: toPositions(judge.ranks) });
+  const records = [{ name: t("Juez principal", "Main judge"), role: mainJudgeRole, positions: toPositions(rankings) }];
+  for (const judge of judgePanels) records.push({ name: judgeName(judge), role: judge.role, positions: toPositions(judge.ranks) });
   return records.map((judge) => ({ ...judge, active: Object.values(judge.positions).every(Number.isInteger) }));
 }
 
@@ -1554,7 +1558,8 @@ function renderCallAnalysis() {
     const votes = element("ul", "discussion-judges");
     if (!comparison.details.length) votes.append(element("li", "", t("Sin jueces con las cuatro posiciones completas", "No judges with all four places set")));
     for (const vote of comparison.details) {
-      votes.append(element("li", "", `${vote.name} · ${vote.role === "principal" ? t("principal", "chair") : t("panelista", "panelist")}: ${teamCode(vote.winner)}`));
+      const roleName = vote.role === "principal" ? t("principal", "chair") : vote.role === "trainee" ? "trainee" : t("panelista", "panelist");
+      votes.append(element("li", "", `${vote.name} · ${roleName}: ${teamCode(vote.winner)}`));
     }
     details.append(votes);
     row.append(details);
@@ -2005,6 +2010,9 @@ function setTyping(editor, label) {
   spaceRun = null;
   plainAfterLabel = null;
   typing = editor && label ? { editor, label } : null;
+  for (const record of cards.values()) {
+    record.notesTools.hidden = record.notes.textContent.length > 0 || (typing?.editor === record.notes && Boolean(typing.label));
+  }
   for (const button of byId("labels").querySelectorAll(".label-button")) {
     button.setAttribute("aria-pressed", String(button.dataset.label === typing?.label));
   }
@@ -2383,27 +2391,25 @@ function openCommand(type, editor, range, tokenRange = null) {
   }
   commandOptions.replaceChildren();
   options.forEach(({ key, name }, index) => {
-    const button = element("button", "command-option");
+    const button = element("button", `command-option${type === "labels" && key ? ` label-option ${key}` : ""}`);
     button.type = "button";
     button.dataset.shortcut = String(index + 1);
     button.dataset.searchName = normalizeLabelSearch(name);
+    button.append(element("kbd", "", index + 1));
     if (key) {
-      const swatch = element("span", "swatch");
-      swatch.setAttribute("aria-hidden", "true");
       if (type === "labels") {
-        swatch.classList.add(key);
-        if (labelColors.has(key)) swatch.style.backgroundColor = labelColors.get(key);
-      }
-      else swatch.dataset.team = key;
-      button.append(swatch);
-      if (type === "labels" && key) {
+        button.style.backgroundColor = labelColors.get(key) ?? labelColor(key);
         const emoji = element("span", "label-emoji", labelEmoji(key));
         emoji.setAttribute("aria-hidden", "true");
         button.append(emoji);
+      } else {
+        const swatch = element("span", "swatch");
+        swatch.setAttribute("aria-hidden", "true");
+        swatch.dataset.team = key;
+        button.append(swatch);
       }
     }
     button.append(element("span", "", name));
-    button.append(element("kbd", "", index + 1));
     button.addEventListener("click", () => chooseCommand(key || null));
     commandOptions.append(button);
   });
@@ -3430,7 +3436,7 @@ async function downloadNotes(clearAfterSave = false) {
 
 function hasRoundContent() {
   if (byId("motion").value.trim() || motionImage || rankings.some(Boolean)) return true;
-  if (judgePanels.some((judge) => judge.custom || judge.ranks.some(Boolean))) return true;
+  if (mainJudgeRole !== "principal" || judgePanels.some((judge) => judge.role !== "panelista" || judge.custom || judge.ranks.some(Boolean))) return true;
   if (clashDrafts.size) return true;
   for (const draft of comparisonNotes.values()) {
     if (draft.trim()) return true;
@@ -3453,6 +3459,7 @@ function clearNotes() {
     record.name.value = "";
     record.score.value = "";
     record.notes.replaceChildren();
+    record.notesTools.hidden = false;
     updateScore(record);
   }
   lastSpeaker = null;
@@ -3462,6 +3469,8 @@ function clearNotes() {
   motionImage = null;
   renderMotionImage();
   rankings.fill(null);
+  mainJudgeRole = "principal";
+  byId("main-judge-role").value = mainJudgeRole;
   dialogRankBoard.resetSelection();
   resetJudgePanels();
   openPoiLists.clear();
@@ -3678,7 +3687,7 @@ function renderHelp() {
     <h3>Motion and image</h3>
     <p>Write the motion in the Motion field or open it with the eye button. In either field you can paste an image with Ctrl/⌘+V; it appears as a thumbnail and is included when you save.</p>
     <h3>Positions and judges</h3>
-    <p>The sidebar shows only the main judge's positions. Press the ⤢ button to open the positions and judges window, where you can drag or tap to edit the main judge's positions, sort by speaks and add up to four additional judges. Close the window with “Back to notes” or Escape to keep writing.</p>
+    <p>The sidebar shows the main judge's four positions and uses the same drag-and-drop or tap-to-assign board as the positions window. You can sort positions by speaks and add up to four more judges. Set each judge as Chair, Panelist or Trainee. Every judge with all four positions contributes to the vote, trainees included; only the Chair breaks ties. A round can have only one Chair, and without one tied comparisons remain unresolved.</p>
     <h3>Language</h3>
     <p>The EN/ES button in the header switches the whole interface, team codes (OG, OO, CG, CO), the speaker scale and the default tags.</p>
     <h3>Score and scale</h3>
@@ -3698,13 +3707,41 @@ function renderHelp() {
     <h3>Moción e imagen</h3>
     <p>Escribe la moción en el campo Moción o ábrela con el botón del ojo. En cualquiera de los dos campos puedes pegar una imagen con Ctrl/⌘+V; se muestra como miniatura y se incluye al guardar.</p>
     <h3>Posiciones y jueces</h3>
-    <p>La barra lateral muestra solo las posiciones del juez principal. Pulsa el botón ⤢ para abrir la ventana de posiciones y jueces, donde puedes arrastrar o tocar para editar las posiciones del juez principal, ordenar por speaks y añadir hasta cuatro jueces adicionales. Cierra la ventana con «Volver a las notas» o Escape para seguir escribiendo.</p>
+    <p>La barra lateral muestra los cuatro puestos del juez principal y usa el mismo tablero de arrastrar y soltar o pulsar para asignar que la ventana de posiciones. Puedes ordenar por speaks y añadir hasta cuatro jueces más. Marca cada juez como Principal, Panelista o Trainee. Todo juez con los cuatro puestos completos cuenta en la votación, también trainee; solo Principal desempata. Solo puede haber un Principal y, si falta, los empates quedan sin resolver.</p>
     <h3>Idioma</h3>
     <p>El botón EN/ES del encabezado cambia toda la interfaz, los códigos de equipo (OG, OO, CG, CO), la tabla de oradores y las etiquetas predeterminadas.</p>
     <h3>Puntaje y escala</h3>
     <p>Cada discurso tiene un puntaje tentativo de 50 a 100. Pulsa o pasa el cursor por el botón <strong>ⓘ</strong> para ver el rango correspondiente, o elige <strong>Ver tabla completa</strong> dentro de esa caja para abrir la tabla de oradores completa con sus comentarios cualitativos.</p>
     <h3>Más atajos</h3>
     <p>Escribe <strong>poi</strong> y pulsa espacio para insertar un punto de información. En una etiqueta de bloque, <strong>Shift+Enter</strong> añade un punto. <strong>Esc</strong> vuelve a la vista general o cierra la etiqueta activa.</p>`;
+}
+
+function renderShortcutHelp() {
+  byId("shortcuts-content").innerHTML = lang === "en" ? `
+    <h3>Tag controls inside a speech note</h3>
+    <p><strong>/</strong> opens the tag picker. Choose a row to start typing with that tag, or select text first to apply the tag to the selection. <strong>Alt+L</strong> is an alternate shortcut. The picker supports name search, arrow-key navigation and the number shown at the left. The shortcut is disabled while a dialog or tag picker is already open, and filters must be cleared before editing notes.</p>
+    <p><strong>Ctrl+1 … Ctrl+9</strong> directly starts the tag with that number when the caret is in a speech note, or applies it to the selected note text. The number follows the current tag order in the sidebar. On Mac, use Control for tag shortcuts; Command is not bound to tags. These shortcuts do not run while a text field or search box has focus.</p>
+    <p><strong>@</strong> opens linked-mention search while typing in notes. Search for a team, speaker or argument, then press Enter to insert a linked reference. The destination follows the source note and its team context.</p>
+    <p><strong>Three spaces</strong>: after two spaces in a note, a third opens the tag picker for the current line. If you are already typing inside a tag, it ends that tag. It only triggers after spaces, does not replace a tag already on that line, and is separate from the slash shortcut.</p>
+    <p><strong>Shift+Enter</strong> keeps the current tag open and inserts a line break; inside a boxed tag it adds another point. <strong>Enter</strong> ends the current tag. With nested tags, each Enter leaves one level, starting with the innermost tag. <strong>Esc</strong> ends tag typing or returns focus to the active speech/view.</p>
+    <h3>Nested tags</h3>
+    <p>To nest one tag inside another, place the caret inside the outer tag and use <strong>/</strong> or <strong>Ctrl+number</strong>, then choose the inner tag. Text you type belongs to the inner tag. Press Enter once to leave the inner tag and continue in the outer tag; press it again to leave the outer tag. Selecting text already tagged and applying a new tag also nests it.</p>
+    <h3>Move around the debate</h3>
+    <p>With focus outside a text field, note editor or dialog, use <strong>← / →</strong> to move to the previous or next speech. In comparison view, <strong>↑ / ↓</strong> moves through available team comparisons. <strong>Esc</strong> returns to the overview. The bottom navigation arrows perform the same speech movement when activated by click, Enter or Space.</p>
+    <h3>When shortcuts are available</h3>
+    <p>Keyboard navigation is handled by the page only when a dialog is closed and focus is not in an editable field. Tag shortcuts need a current note caret or selected note text; mention and three-space shortcuts require typing in a note. Clearing active filters restores note editing.</p>` : `
+    <h3>Controles de etiqueta dentro de una nota</h3>
+    <p><strong>/</strong> abre el selector de etiquetas. Elige una fila para empezar a escribir con esa etiqueta, o selecciona texto primero para etiquetar la selección. <strong>Alt+L</strong> es un atajo alternativo. El selector permite buscar por nombre, recorrer con flechas y elegir con el número de la izquierda. No se abre si ya hay un diálogo o selector abierto; para editar notas, primero quita los filtros.</p>
+    <p><strong>Ctrl+1 … Ctrl+9</strong> inicia directamente la etiqueta con ese número si el cursor está en una nota, o la aplica al texto seleccionado. El número sigue el orden actual de las etiquetas en la barra lateral. En Mac usa Control para estos atajos; Command no está vinculado a etiquetas. No se activan mientras el foco esté en un campo de texto o búsqueda.</p>
+    <p><strong>@</strong> abre el buscador de menciones mientras escribes en notas. Busca un equipo, orador o argumento y pulsa Enter para insertar una referencia vinculada. El destino se ajusta a la nota de origen y su contexto de equipo.</p>
+    <p><strong>Tres espacios</strong>: después de dos espacios en una nota, el tercero abre el selector de etiquetas sobre la línea actual. Si ya escribes dentro de una etiqueta, la cierra. Solo se activa después de espacios, no reemplaza una etiqueta ya presente en esa línea y es independiente del atajo de barra.</p>
+    <p><strong>Shift+Enter</strong> mantiene abierta la etiqueta actual e inserta un salto de línea; dentro de una etiqueta de bloque agrega otro punto. <strong>Enter</strong> termina la etiqueta actual. Con etiquetas anidadas, cada Enter sale de un nivel, empezando por la etiqueta interior. <strong>Esc</strong> termina la escritura con etiqueta o devuelve el foco al discurso o vista activa.</p>
+    <h3>Etiquetas dentro de etiquetas</h3>
+    <p>Para anidar una etiqueta dentro de otra, deja el cursor dentro de la etiqueta exterior y usa <strong>/</strong> o <strong>Ctrl+número</strong>; después elige la etiqueta interior. Lo que escribas queda dentro de la etiqueta nueva. Pulsa Enter una vez para salir de la interior y seguir en la exterior; púlsalo otra vez para salir de la exterior. Si seleccionas texto ya etiquetado y aplicas otra etiqueta, también queda anidada.</p>
+    <h3>Recorrer el debate</h3>
+    <p>Con el foco fuera de un campo de texto, editor de notas o diálogo, usa <strong>← / →</strong> para ir al discurso anterior o siguiente. En vista comparativa, <strong>↑ / ↓</strong> recorre las comparativas disponibles entre equipos. <strong>Esc</strong> vuelve a la vista general. Las flechas de navegación inferiores realizan el mismo movimiento al activarlas con clic o Enter/espacio.</p>
+    <h3>Cuándo se activan</h3>
+    <p>La navegación por teclado funciona con los diálogos cerrados y el foco fuera de campos editables. Los atajos de etiqueta necesitan el cursor actual o texto seleccionado en una nota; menciones y triple espacio requieren escribir dentro de una nota. Quita los filtros activos para volver a editar notas.</p>`;
 }
 
 function applyStaticLanguage() {
@@ -3723,6 +3760,7 @@ function applyStaticLanguage() {
   };
   document.documentElement.lang = lang;
   attr(".tools", "aria-label", "Kit de herramientas", "Toolkit");
+  attr(".brand-controls", "aria-label", "Controles de la aplicación", "App controls");
   attr(".tool-actions", "aria-label", "Acciones de la ronda", "Round actions");
   attr("#link-choices", "aria-label", "Sugerencias de menciones", "Mention suggestions");
   attr("#link-choices", "role", "listbox", "listbox");
@@ -3754,8 +3792,16 @@ function applyStaticLanguage() {
   txt("#rank-heading", "Posiciones", "Positions");
   attr("#open-positions", "title", "Ver posiciones y jueces", "View positions and judges");
   attr("#open-positions", "aria-label", "Abrir posiciones y jueces", "Open positions and judges");
-  txt("#sidebar-rank-note", "Selecciona un puesto y luego un equipo para asignar.", "Select a place, then a team to assign it.");
+  txt("#sidebar-rank-note", "Arrastra un equipo a otra posición o pulsa un número y luego un equipo.", "Drag a team to another place or tap a number, then a team.");
   attr("#rank-list", "aria-label", "Posiciones del juez principal", "Main judge positions");
+  attr("#sidebar-rank-pool", "aria-label", "Puestos libres del juez principal", "Main judge open places");
+  txt("#main-judge-role-label", "Tipo de juez", "Judge type");
+  attr("#main-judge-role", "aria-label", "Tipo de juez principal", "Main judge type");
+  const roleLabels = { principal: t("Principal", "Chair"), panelista: t("Panelista", "Panelist"), trainee: "Trainee" };
+  document.querySelectorAll("#main-judge-role option, .judge-role-select option").forEach((option) => { option.textContent = roleLabels[option.value]; });
+  document.querySelectorAll(".judge-role-field > span").forEach((label) => { if (label.id !== "main-judge-role-label") label.textContent = t("Tipo", "Type"); });
+  txt("#judge-role-help", "Todos los jueces con cuatro posiciones cuentan en la mayoría. Trainee también vota; solo Principal desempata. Sin Principal, los empates quedan abiertos.", "All judges with four places set count toward the majority. Trainees also vote; only the Chair breaks ties. Without a Chair, ties stay unresolved.");
+  for (const record of cards.values()) { record.notesTools.firstElementChild.textContent = t("Aprende atajos", "Learn shortcuts"); record.notesTools.querySelector("button").setAttribute("aria-label", t("Ver todos los atajos de teclado", "View all keyboard shortcuts")); }
   attr("#show-help", "aria-label", "Abrir manual de la aplicación", "Open app manual");
   attr("#show-help", "title", "Manual de la aplicación", "App manual");
   txt("#show-help .tool-text", "Manual", "Manual");
@@ -3817,6 +3863,8 @@ function applyStaticLanguage() {
   txt("#cancel-label", "Cancelar", "Cancel");
   txt("#label-dialog .dialog-actions button[type=submit]", "Guardar", "Save");
   txt("#help-heading", "Manual de la mesa de debate", "Debate table manual");
+  txt("#shortcuts-heading", "Atajos de teclado", "Keyboard shortcuts");
+  attr("#shortcuts-dialog .dialog-header button", "aria-label", "Cerrar atajos", "Close shortcuts");
   attr("#help-dialog .dialog-header button", "aria-label", "Cerrar manual", "Close manual");
   txt("#scale-heading", "Tabla de oradores", "Speaker scale");
   attr("#scale-dialog .dialog-header button", "aria-label", "Cerrar tabla", "Close table");
@@ -3907,6 +3955,7 @@ function applyLanguage(next, announce = false) {
   renderLabels();
   renderLayout();
   updateRankings();
+  renderShortcutHelp();
   byId("feedback-pair").textContent = feedbackPanel.hidden ? "" : currentPair.map(teamCode).join(" vs. ");
   clashList.replaceChildren();
   renderComparisonClashes();
@@ -4137,10 +4186,11 @@ function persistLocalRound() {
     labelEmojis: [...labelEmojis],
     userNamedLabels: [...userNamedLabels],
     rankings,
+    mainJudgeRole,
     speakers: Object.fromEntries([...cards].map(([id, card]) => [id, {
       name: card.name.value, score: card.score.value, notes: card.notes.innerHTML
     }])),
-    judges: judgePanels.map((judge) => ({ number: judge.number, name: judge.name, custom: judge.custom, ranks: judge.ranks })),
+    judges: judgePanels.map((judge) => ({ number: judge.number, name: judge.name, custom: judge.custom, role: judge.role, ranks: judge.ranks })),
     comparisonNotes: [...comparisonNotes].map(([pair, note]) => [pair.join("|"), note]),
     clashDrafts: [...clashDrafts].map(([pair, drafts]) => [pair.join("|"), [...drafts]])
   };
@@ -4180,6 +4230,8 @@ function restoreLocalRound(snapshot) {
   byId("motion").value = snapshot.motion ?? "";
   byId("motion-full").value = snapshot.motion ?? "";
   motionImage = snapshot.motionImage ?? null;
+  mainJudgeRole = ["principal", "panelista", "trainee"].includes(snapshot.mainJudgeRole) ? snapshot.mainJudgeRole : "principal";
+  byId("main-judge-role").value = mainJudgeRole;
   rankings.splice(0, rankings.length, ...(Array.isArray(snapshot.rankings) ? snapshot.rankings.slice(0, 4) : Array(4).fill(null)));
   while (rankings.length < 4) rankings.push(null);
   for (const [id, values] of Object.entries(snapshot.speakers ?? {})) {
@@ -4188,6 +4240,7 @@ function restoreLocalRound(snapshot) {
     card.name.value = values.name ?? "";
     card.score.value = values.score ?? "";
     card.notes.innerHTML = values.notes ?? "";
+    card.notesTools.hidden = card.notes.textContent.length > 0;
     updateScore(card);
   }
 
@@ -4202,6 +4255,8 @@ function restoreLocalRound(snapshot) {
     judge.field.value = saved.name ?? "";
     judge.name = saved.name ?? "";
     judge.custom = Boolean(saved.custom);
+    judge.role = ["principal", "panelista", "trainee"].includes(saved.role) ? saved.role : "panelista";
+    judge.roleSelect.value = judge.role;
     judge.ranks.splice(0, judge.ranks.length, ...(Array.isArray(saved.ranks) ? saved.ranks.slice(0, 4) : Array(4).fill(null)));
     while (judge.ranks.length < 4) judge.ranks.push(null);
     refreshJudgeLabels(judge);

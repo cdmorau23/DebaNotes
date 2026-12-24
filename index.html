@@ -49,9 +49,11 @@
   <aside class="tools" aria-label="Kit de herramientas">
     <div class="brand">
       <button type="button" class="brand-home" id="home-button" aria-label="Volver a la página de inicio" title="Volver a la página de inicio"><span class="brand-mark" aria-hidden="true">BP</span><span class="brand-home-name">Debanote</span></button>
-      <button type="button" id="language-toggle" aria-label="Switch to English" title="Switch to English">EN</button>
-      <button type="button" class="icon-button fullscreen-button" id="fullscreen-toggle" aria-label="Activar pantalla completa" title="Activar pantalla completa">⛶</button>
-      <button type="button" class="icon-button" id="toggle-tools" aria-label="Comprimir etiquetas" aria-controls="tool-section" aria-expanded="true" title="Comprimir etiquetas"><svg class="icon" aria-hidden="true"><use href="#icon-panel"/></svg></button>
+      <div class="brand-controls" role="group" aria-label="Controles de la aplicación">
+        <button type="button" id="language-toggle" aria-label="Switch to English" title="Switch to English">EN</button>
+        <button type="button" class="icon-button fullscreen-button" id="fullscreen-toggle" aria-label="Activar pantalla completa" title="Activar pantalla completa">⛶</button>
+        <button type="button" class="icon-button" id="toggle-tools" aria-label="Comprimir etiquetas" aria-controls="tool-section" aria-expanded="true" title="Comprimir etiquetas"><svg class="icon" aria-hidden="true"><use href="#icon-panel"/></svg></button>
+      </div>
     </div>
     <details class="workspace-settings" id="workspace-settings">
       <summary id="settings-summary">Moción</summary>
@@ -89,8 +91,9 @@
           <h2 id="rank-heading">Posiciones</h2>
           <button type="button" class="icon-button" id="open-positions" title="Ver posiciones y jueces" aria-label="Abrir posiciones y jueces" aria-haspopup="dialog">⤢</button>
         </div>
-        <p class="positions-note" id="sidebar-rank-note">Selecciona un puesto y luego un equipo para asignar.</p>
+        <p class="positions-note" id="sidebar-rank-note">Arrastra los equipos o pulsa una posición y luego un equipo.</p>
         <div class="rank-list" id="rank-list" role="group" aria-label="Posiciones del juez principal"></div>
+        <div class="rank-pool sidebar-rank-pool" id="sidebar-rank-pool" role="group" aria-label="Puestos libres del juez principal"></div>
       </div>
     </section>
     <div class="tool-actions" role="group" aria-label="Acciones de la ronda">
@@ -171,6 +174,9 @@
   <div class="dialog-body positions-dialog-body">
     <section class="positions-main">
       <h3 id="positions-main-heading">Juez principal</h3>
+      <label class="judge-role-field"><span id="main-judge-role-label">Tipo de juez</span><select id="main-judge-role" aria-label="Tipo de juez principal"><option value="principal">Principal</option><option value="panelista">Panelista</option><option value="trainee">Trainee</option></select></label>
+      <p class="judge-role-help" id="judge-role-help">Todos los jueces con cuatro posiciones cuentan en la mayoría. Solo Principal desempata.</p>
+      <p class="judge-role-status" id="judge-role-status" role="status"></p>
       <p class="positions-note" id="positions-note">Arrastra los números o pulsa uno y luego una cámara. Doble clic o Supr quita un puesto.</p>
       <div class="rank-list" id="dialog-rank-list" role="group" aria-label="Posiciones por cámara del juez principal"></div>
       <div class="rank-pool" id="dialog-rank-pool" role="group" aria-label="Puestos libres del juez principal"></div>
@@ -192,6 +198,11 @@
       </div>
     </section>
   </div>
+</dialog>
+
+<dialog id="shortcuts-dialog" aria-labelledby="shortcuts-heading">
+  <div class="dialog-header"><h2 id="shortcuts-heading">Atajos de teclado</h2><form method="dialog"><button class="icon-button" aria-label="Cerrar atajos">×</button></form></div>
+  <div class="dialog-body help-content" id="shortcuts-content"></div>
 </dialog>
 
 <dialog id="motion-dialog" aria-labelledby="motion-heading">
