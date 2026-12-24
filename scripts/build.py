@@ -10,6 +10,7 @@ PARTS = [
     "src/components/ranking-board.js",
     "src/core/notebook-model.js",
     "src/components/app-shell.js",
+    "src/domain/call-results.js",
     "app.js",
 ]
 

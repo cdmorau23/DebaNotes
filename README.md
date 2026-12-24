@@ -14,3 +14,9 @@ Publicada con GitHub Pages: https://cdmorau23.github.io/DebaNotes/
 - `scripts/build.py` ensambla esos módulos en `app.bundle.js`, compatible con Pages y apertura local con `file://`.
 
 Después de editar módulos, ejecuta `python3 scripts/build.py` para regenerar el archivo servido. GitHub Pages sirve archivos estáticos desde la raíz; el bundle hace menos directa la lectura, pero cualquier visitante puede inspeccionar o descargar el código que corre en el navegador.
+
+## Resultados del gestor de call
+
+`src/domain/call-results.js` replica las reglas de `DebateProjects/docs/js/features/callManager/callManager.logic.js`: solo cuentan los jueces con los cuatro puestos asignados; el orden de discusión prioriza comparativas disputadas por impacto y diferencia de votos; la tabla de resultados usa victorias directas, resuelve empates con el juez principal e informa ciclos o contradicciones antes de fijar puestos.
+
+La ronda se guarda automáticamente en `localStorage` en el navegador actual y se restaura al volver a abrir la app en ese mismo perfil. La entrada por Home se controla en la navegación del cliente; GitHub Pages sirve una app estática, así que esto no es un control de acceso ni oculta el código del bundle.

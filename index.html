@@ -89,7 +89,7 @@
           <h2 id="rank-heading">Posiciones</h2>
           <button type="button" class="icon-button" id="open-positions" title="Ver posiciones y jueces" aria-label="Abrir posiciones y jueces" aria-haspopup="dialog">⤢</button>
         </div>
-        <p class="positions-note" id="sidebar-rank-note">Juez principal</p>
+        <p class="positions-note" id="sidebar-rank-note">Selecciona un puesto y luego un equipo para asignar.</p>
         <div class="rank-list" id="rank-list" role="group" aria-label="Posiciones del juez principal"></div>
       </div>
     </section>
@@ -182,6 +182,13 @@
       <div class="judge-tray">
         <div class="judge-strip" id="judge-strip"></div>
         <button type="button" class="icon-button" id="add-judge" aria-label="Agregar juez" title="Agregar juez (máximo 4)">+</button>
+      </div>
+    </section>
+    <section class="call-analysis" aria-label="Orden de discusión y resultado de votación">
+      <div class="call-analysis-heading"><span class="home-kicker">Resultado del panel</span><p id="call-panel-count" role="status"></p></div>
+      <div class="call-analysis-grid">
+        <section class="call-analysis-card"><h3 id="discussion-order-heading">Orden de discusión</h3><p class="call-analysis-note">Choques más divididos primero; después, los resultados unánimes.</p><div id="discussion-order-list"></div></section>
+        <section class="call-analysis-card"><h3 id="voting-result-heading">Resultado de la votación</h3><p class="call-analysis-note">Victorias directas por mayoría; los empates usan la posición del juez principal.</p><div id="voting-result-list"></div><div id="voting-incoherences"></div></section>
       </div>
     </section>
   </div>

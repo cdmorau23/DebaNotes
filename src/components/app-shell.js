@@ -1,13 +1,26 @@
 /** Navigation and fullscreen controls for a notes app with a landing page. */
 export function attachAppShell({ home, homeButton, enterLinks, fullscreenToggle, translate, announce }) {
+  const entryKey = `debanote:home-entry:${location.pathname}`;
+
   function renderRoute() {
-    const inApp = location.hash === "#app";
+    let inApp = location.hash === "#app";
+    try {
+      if (inApp && sessionStorage.getItem(entryKey) !== "1") {
+        history.replaceState(null, "", `${location.pathname}#home`);
+        inApp = false;
+      }
+    } catch {}
+    if (!inApp) document.querySelectorAll("dialog[open]").forEach((dialog) => dialog.close());
     home.hidden = inApp;
     document.body.style.zoom = inApp ? "var(--zoom)" : "1";
     window.scrollTo(0, 0);
   }
 
   function navigateTo(route) {
+    try {
+      if (route === "#app") sessionStorage.setItem(entryKey, "1");
+      else if (route === "#home") sessionStorage.removeItem(entryKey);
+    } catch {}
     if (location.hash !== route) history.pushState({ route }, "", route);
     renderRoute();
   }

@@ -376,14 +376,27 @@ function createNotebookModel({ teams, speakers }) {
 // --- src/components/app-shell.js ---
 /** Navigation and fullscreen controls for a notes app with a landing page. */
 function attachAppShell({ home, homeButton, enterLinks, fullscreenToggle, translate, announce }) {
+  const entryKey = `debanote:home-entry:${location.pathname}`;
+
   function renderRoute() {
-    const inApp = location.hash === "#app";
+    let inApp = location.hash === "#app";
+    try {
+      if (inApp && sessionStorage.getItem(entryKey) !== "1") {
+        history.replaceState(null, "", `${location.pathname}#home`);
+        inApp = false;
+      }
+    } catch {}
+    if (!inApp) document.querySelectorAll("dialog[open]").forEach((dialog) => dialog.close());
     home.hidden = inApp;
     document.body.style.zoom = inApp ? "var(--zoom)" : "1";
     window.scrollTo(0, 0);
   }
 
   function navigateTo(route) {
+    try {
+      if (route === "#app") sessionStorage.setItem(entryKey, "1");
+      else if (route === "#home") sessionStorage.removeItem(entryKey);
+    } catch {}
     if (location.hash !== route) history.pushState({ route }, "", route);
     renderRoute();
   }
@@ -415,6 +428,116 @@ function attachAppShell({ home, homeButton, enterLinks, fullscreenToggle, transl
   syncFullscreenButton();
 
   return { navigateTo };
+}
+
+// --- src/domain/call-results.js ---
+/**
+ * Pairwise call analysis matching DebateProjects' callManager.logic rules.
+ * A judge contributes only after assigning all four team positions.
+ */
+const TEAM_ORDER = ["AG", "AO", "BG", "BO"];
+const PAIRS = [["AG", "AO"], ["AG", "BG"], ["AG", "BO"], ["AO", "BG"], ["AO", "BO"], ["BG", "BO"]];
+
+function eligibleJudges(judges) {
+  return judges.filter(({ active, positions }) => active && TEAM_ORDER.every((team) => Number.isInteger(positions[team])));
+}
+
+function calculateCallResults(judges) {
+  const active = eligibleJudges(judges);
+  const comparisons = Object.fromEntries(PAIRS.map(([a, b]) => [`${a} vs ${b}`, { teams: [a, b], details: [] }]));
+
+  for (const judge of active) {
+    for (const [a, b] of PAIRS) {
+      const winner = judge.positions[a] < judge.positions[b] ? a : b;
+      comparisons[`${a} vs ${b}`].details.push({ name: judge.name, role: judge.role, winner });
+    }
+  }
+
+  const impactScores = {};
+  for (const [key, comparison] of Object.entries(comparisons)) {
+    const [a, b] = comparison.teams;
+    let maxDiffA = 0;
+    let maxDiffB = 0;
+    for (const judge of active) {
+      const difference = Math.abs(judge.positions[a] - judge.positions[b]);
+      if (judge.positions[a] < judge.positions[b]) maxDiffA = Math.max(maxDiffA, difference);
+      else maxDiffB = Math.max(maxDiffB, difference);
+    }
+    const votesForA = comparison.details.filter(({ winner }) => winner === a).length;
+    const votesForB = comparison.details.length - votesForA;
+    const unanimous = votesForA === comparison.details.length || votesForB === comparison.details.length;
+    impactScores[key] = { score: unanimous ? 0 : maxDiffA + maxDiffB, maxDiffA, maxDiffB, votesForA, votesForB,
+      voteDiff: Math.abs(votesForA - votesForB), details: comparison.details, teams: [a, b] };
+  }
+
+  const discussionOrder = Object.entries(impactScores)
+    .filter(([, value]) => value.score > 0)
+    .sort(([, a], [, b]) => b.score - a.score || a.voteDiff - b.voteDiff)
+    .map(([key]) => key);
+  for (const key of Object.keys(comparisons)) if (!discussionOrder.includes(key)) discussionOrder.push(key);
+
+  const principal = active.find(({ role }) => role === "principal");
+  const results = TEAM_ORDER.map((team) => ({ team, winsAgainst: [], lossesAgainst: [], totalWins: 0, totalLosses: 0, position: 0 }));
+  const resultByTeam = new Map(results.map((result) => [result.team, result]));
+  for (const comparison of Object.values(comparisons)) {
+    const [a, b] = comparison.teams;
+    const votesForA = comparison.details.filter(({ winner }) => winner === a).length;
+    const votesForB = comparison.details.length - votesForA;
+    let winner = votesForA > votesForB ? a : votesForB > votesForA ? b : null;
+    if (!winner && principal) winner = comparison.details.find(({ role }) => role === "principal")?.winner ?? null;
+    if (!winner) continue;
+    const loser = winner === a ? b : a;
+    resultByTeam.get(winner).winsAgainst.push(loser);
+    resultByTeam.get(loser).lossesAgainst.push(winner);
+  }
+  for (const result of results) {
+    result.totalWins = result.winsAgainst.length;
+    result.totalLosses = result.lossesAgainst.length;
+  }
+
+  const localContradictions = [];
+  for (const first of results) for (const second of results) {
+    if (first !== second && first.totalWins < second.totalWins && first.winsAgainst.includes(second.team)) {
+      localContradictions.push({ teamWithFewerWins: first.team, teamWithMoreWins: second.team,
+        message: `${first.team} ganó menos comparativas que ${second.team} pero ${first.team} ganó a ${second.team}` });
+    }
+  }
+
+  const cycles = detectCycles(results);
+  const orderedResults = [...results].sort((a, b) => b.totalWins - a.totalWins);
+  const hasIncoherences = localContradictions.length > 0 || cycles.length > 0;
+  if (!hasIncoherences) orderedResults.forEach((result, index) => { result.position = index + 1; });
+  return { comparisons: impactScores, discussionOrder, teamResults: orderedResults, localContradictions, cycles, hasIncoherences, eligibleJudgeCount: active.length };
+}
+
+function detectCycles(results) {
+  const cycles = [];
+  const visited = new Set();
+  const recursionStack = new Set();
+  function visit(team, path) {
+    if (recursionStack.has(team)) {
+      const start = path.indexOf(team);
+      return start < 0 ? null : path.slice(start);
+    }
+    if (visited.has(team)) return null;
+    visited.add(team);
+    recursionStack.add(team);
+    const result = results.find((entry) => entry.team === team);
+    for (const defeated of result?.winsAgainst ?? []) {
+      const cycle = visit(defeated, [...path, team]);
+      if (cycle) return cycle;
+    }
+    recursionStack.delete(team);
+    return null;
+  }
+  for (const team of TEAM_ORDER) {
+    if (visited.has(team)) continue;
+    const cycle = visit(team, []);
+    if (cycle) {
+      cycles.push({ cycle, message: `Ciclo de incoherencia: ${cycle.map((team, index) => `${team} ganó a ${cycle[(index + 1) % cycle.length]}`).join(", ")}` });
+    }
+  }
+  return cycles;
 }
 
 // --- app.js ---
@@ -738,8 +861,11 @@ let plainAfterLabel = null;
 let command = null;
 const filters = new Set();
 const rankings = Array(4).fill(null);
+let selectedMainRank = null;
 let editingLabel = null;
 let customLabelCount = 0;
+let localSaveReady = false;
+let localSaveTimer = null;
 
 function element(tag, className, content) {
   const result = document.createElement(tag);
@@ -940,6 +1066,14 @@ function createTeam(code, members) {
   const title = element("h2", "team-title");
   title.append(element("span", "team-code", teamCode(code)), element("span", "", teams[code].name),
     element("span", "team-summary"));
+  const teamSummaryControl = title.querySelector(".team-summary");
+  teamSummaryControl.setAttribute("role", "button");
+  teamSummaryControl.tabIndex = 0;
+  const choosePosition = () => selectedMainRank === null ? openPositionsDialog() : assignMainRank(code, selectedMainRank);
+  teamSummaryControl.addEventListener("click", (event) => { event.stopPropagation(); choosePosition(); });
+  teamSummaryControl.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") { event.preventDefault(); choosePosition(); }
+  });
   if (members.length === 2) {
     const expanded = view === "camara";
     const description = expanded ? t("Contraer cámara", "Collapse team") : t("Expandir cámara", "Expand team");
@@ -1202,6 +1336,7 @@ function judgeDefaultName(number) { return t(`Juez ${number}`, `Judge ${number}`
 function judgeName(judge) { return judge.custom ? judge.name : judgeDefaultName(judge.number); }
 
 function openPositionsDialog() {
+  selectedMainRank = null;
   updateRankings();
   if (!positionsDialog.open) positionsDialog.showModal();
 }
@@ -1222,14 +1357,31 @@ function renderSidebarRankings(conflicts = new Set()) {
       button.title = t(`${position + 1}.º puesto · Sin asignar`, `Place ${position + 1} · Unassigned`);
       button.append(element("span", "rank-number", position + 1), element("span", "", "—"));
     }
-    button.setAttribute("aria-label", button.title);
-    button.addEventListener("click", openPositionsDialog);
+    button.setAttribute("aria-label", selectedMainRank === position
+      ? t(`${position + 1}.º puesto seleccionado`, `Place ${position + 1} selected`)
+      : t(`Seleccionar ${position + 1}.º puesto`, `Select place ${position + 1}`));
+    button.setAttribute("aria-pressed", String(selectedMainRank === position));
+    button.addEventListener("click", () => {
+      selectedMainRank = selectedMainRank === position ? null : position;
+      byId("sidebar-rank-note").textContent = selectedMainRank === null
+        ? t("Selecciona un puesto y luego un equipo para asignar.", "Select a place, then a team to assign it.")
+        : t(`Puesto ${position + 1} seleccionado · pulsa el encabezado de un equipo.`, `Place ${position + 1} selected · choose a team heading.`);
+      updateRankings();
+    });
     list.append(button);
   });
 }
 
 byId("open-positions").addEventListener("click", openPositionsDialog);
-byId("rank-list").addEventListener("click", openPositionsDialog);
+
+function assignMainRank(code, position) {
+  const source = rankings.indexOf(code);
+  if (source >= 0) rankings[source] = position >= 0 ? rankings[position] : null;
+  if (position >= 0) rankings[position] = code;
+  selectedMainRank = null;
+  byId("sidebar-rank-note").textContent = t("Selecciona un puesto y luego un equipo para asignar.", "Select a place, then a team to assign it.");
+  updateRankings();
+}
 
 function refreshJudgeLabels(judge) {
   const name = judgeName(judge);
@@ -1244,10 +1396,12 @@ function refreshJudgeLabels(judge) {
   judge.field.setAttribute("aria-label", t(`Nombre · ${name}`, `Name · ${name}`));
 }
 
-function addJudgePanel(open = false) {
+function addJudgePanel(open = false, preferredNumber = null) {
   if (judgePanels.length >= maxJudges) return;
-  const number = Array.from({ length: maxJudges }, (_, index) => index + 1)
-    .find((candidate) => !judgePanels.some((judge) => judge.number === candidate));
+  const number = preferredNumber && !judgePanels.some((judge) => judge.number === preferredNumber)
+    ? preferredNumber
+    : Array.from({ length: maxJudges }, (_, index) => index + 1)
+      .find((candidate) => !judgePanels.some((judge) => judge.number === candidate));
   const ranks = Array(rankings.length).fill(null);
   const panel = element("details", "judge-panel");
   panel.open = open;
@@ -1270,6 +1424,7 @@ function addJudgePanel(open = false) {
     judge.custom = Boolean(field.value.trim());
     judge.name = field.value.trim();
     refreshJudgeLabels(judge);
+    updateRankings();
   });
   remove.addEventListener("click", () => {
     const name = judgeName(judge);
@@ -1279,13 +1434,14 @@ function addJudgePanel(open = false) {
     panel.remove();
     addJudgeButton.disabled = false;
     addJudgeButton.focus({ preventScroll: true });
+    updateRankings();
   });
   actions.append(field, remove);
   body.append(actions, list, pool);
   panel.append(toggle, body);
   judgePanels.push(judge);
   judgeStrip.append(panel);
-  judge.board = createRankBoard({ list, pool, positions: ranks, dragType: `${rankDragType}-judge-${number}`, teams, t, teamCode, element, draggable, dropTarget });
+  judge.board = createRankBoard({ list, pool, positions: ranks, dragType: `${rankDragType}-judge-${number}`, onChange: updateRankings, teams, t, teamCode, element, draggable, dropTarget });
   judge.board.render();
   addJudgeButton.disabled = judgePanels.length === maxJudges;
   if (open) {
@@ -1322,9 +1478,13 @@ function exportJudgePositions(body) {
 }
 
 addJudgeButton.addEventListener("click", () => addJudgePanel(true));
+addJudgeButton.addEventListener("click", updateRankings);
 resetJudgePanels();
 
 function updateRankings() {
+  byId("sidebar-rank-note").textContent = selectedMainRank === null
+    ? t("Selecciona un puesto y luego un equipo para asignar.", "Select a place, then a team to assign it.")
+    : t(`Puesto ${selectedMainRank + 1} seleccionado · pulsa el encabezado de un equipo.`, `Place ${selectedMainRank + 1} selected · choose a team heading.`);
   const totals = teamScores();
   const { conflicts, tied } = rankWarnings(totals);
   renderSidebarRankings(conflicts);
@@ -1355,8 +1515,71 @@ function updateRankings() {
     summary.append(element("span", "", `Σ ${sum}${conflicts.has(code) ? " ⚠" : ""}`));
     summary.title = conflicts.has(code) ? t("Suma incompatible con la posición", "Sum incompatible with position") :
       (totals[code].total === null ? t("Suma pendiente de completar", "Sum pending completion") : t("Posición y suma de speaks", "Position and speaker points sum"));
+    summary.setAttribute("aria-label", selectedMainRank === null
+      ? t(`${teamCode(code)}: posición actual ${position}, pulsa para abrir el juez principal`, `${teamCode(code)}: current place ${position}, press to edit main judge`)
+      : t(`Asignar puesto ${selectedMainRank + 1} a ${teamCode(code)}`, `Assign place ${selectedMainRank + 1} to ${teamCode(code)}`));
     summary.toggleAttribute("data-conflict", conflicts.has(code));
   }
+  renderCallAnalysis();
+  scheduleLocalSave();
+}
+
+function currentJudgeRecords() {
+  const toPositions = (ranks) => Object.fromEntries(Object.keys(teams).map((code) => {
+    const index = ranks.indexOf(code);
+    return [code, index < 0 ? null : index + 1];
+  }));
+  const records = [{ name: t("Juez principal", "Main judge"), role: "principal", positions: toPositions(rankings) }];
+  for (const judge of judgePanels) records.push({ name: judgeName(judge), role: "panelista", positions: toPositions(judge.ranks) });
+  return records.map((judge) => ({ ...judge, active: Object.values(judge.positions).every(Number.isInteger) }));
+}
+
+function renderCallAnalysis() {
+  const results = calculateCallResults(currentJudgeRecords());
+  byId("call-panel-count").textContent = t(
+    `${results.eligibleJudgeCount} ${results.eligibleJudgeCount === 1 ? "juez válido" : "jueces válidos"} con las cuatro posiciones completas`,
+    `${results.eligibleJudgeCount} ${results.eligibleJudgeCount === 1 ? "eligible judge" : "eligible judges"} with all four places set`
+  );
+  const discussion = byId("discussion-order-list");
+  discussion.replaceChildren();
+  for (const key of results.discussionOrder) {
+    const comparison = results.comparisons[key];
+    const [a, b] = comparison.teams;
+    const row = element("article", "discussion-row");
+    row.toggleAttribute("data-contested", comparison.votesForA > 0 && comparison.votesForB > 0);
+    row.append(element("span", "discussion-pair", `${teamCode(a)} · ${teams[a].name} vs ${teamCode(b)} · ${teams[b].name}`));
+    row.append(element("span", "discussion-votes", `${comparison.votesForA}–${comparison.votesForB}`));
+    const details = element("details", "discussion-details");
+    details.append(element("summary", "", t("Ver votos del panel", "View panel votes")));
+    const votes = element("ul", "discussion-judges");
+    if (!comparison.details.length) votes.append(element("li", "", t("Sin jueces con las cuatro posiciones completas", "No judges with all four places set")));
+    for (const vote of comparison.details) {
+      votes.append(element("li", "", `${vote.name} · ${vote.role === "principal" ? t("principal", "chair") : t("panelista", "panelist")}: ${teamCode(vote.winner)}`));
+    }
+    details.append(votes);
+    row.append(details);
+    discussion.append(row);
+  }
+
+  const voting = byId("voting-result-list");
+  voting.replaceChildren();
+  for (const result of results.teamResults) {
+    const card = element("article", "voting-result-card");
+    if (result.position) card.dataset.place = result.position;
+    const place = result.position ? String(result.position) : "—";
+    card.append(element("span", "voting-place", place), element("strong", "voting-team", `${teamCode(result.team)} · ${teams[result.team].name}`));
+    const outcomes = [];
+    if (result.winsAgainst.length) outcomes.push(`${t("Victorias", "Wins")}: ${result.winsAgainst.map(teamCode).join(", ")}`);
+    if (result.lossesAgainst.length) outcomes.push(`${t("Derrotas", "Losses")}: ${result.lossesAgainst.map(teamCode).join(", ")}`);
+    card.append(element("span", "voting-outcomes", outcomes.join(" · ") || t("Sin comparativas decididas", "No decided comparisons")));
+    voting.append(card);
+  }
+  const warning = byId("voting-incoherences");
+  warning.replaceChildren();
+  if (results.hasIncoherences) warning.append(element("p", "voting-warning", t(
+    "Hay contradicciones o ciclos entre los resultados. El gestor no fija un orden final.",
+    "The results contain contradictions or cycles. The manager leaves the final order unresolved."
+  )));
 }
 
 function rankByScores() {
@@ -3245,6 +3468,8 @@ function clearNotes() {
   filters.clear();
   renderLabels();
   showGeneral();
+  updateRankings();
+  removeLocalRound();
   status(t("Ronda limpia.", "Round cleared."));
 }
 
@@ -3529,7 +3754,7 @@ function applyStaticLanguage() {
   txt("#rank-heading", "Posiciones", "Positions");
   attr("#open-positions", "title", "Ver posiciones y jueces", "View positions and judges");
   attr("#open-positions", "aria-label", "Abrir posiciones y jueces", "Open positions and judges");
-  txt("#sidebar-rank-note", "Juez principal", "Main judge");
+  txt("#sidebar-rank-note", "Selecciona un puesto y luego un equipo para asignar.", "Select a place, then a team to assign it.");
   attr("#rank-list", "aria-label", "Posiciones del juez principal", "Main judge positions");
   attr("#show-help", "aria-label", "Abrir manual de la aplicación", "Open app manual");
   attr("#show-help", "title", "Manual de la aplicación", "App manual");
@@ -3567,6 +3792,13 @@ function applyStaticLanguage() {
   attr("#dialog-rank-pool", "aria-label", "Puestos libres del juez principal", "Main judge open places");
   txt("#dialog-rank-auto", "Ordenar por speaks", "Sort by speaks");
   txt("#judges-heading", "Jueces adicionales", "Additional judges");
+  txt("#discussion-order-heading", "Orden de discusión", "Discussion order");
+  txt("#voting-result-heading", "Resultado de la votación", "Voting result");
+  document.querySelectorAll(".call-analysis-note").forEach((note, index) => {
+    note.textContent = index === 0
+      ? t("Choques más divididos primero; después, los resultados unánimes.", "Most contested clashes first, followed by unanimous results.")
+      : t("Mayoría por comparativas directas; los empates usan el voto del juez principal.", "Majority of head-to-head results; ties use the chair's vote.");
+  });
   attr("#add-judge", "aria-label", "Agregar juez", "Add judge");
   attr("#add-judge", "title", "Agregar juez (máximo 4)", "Add judge (maximum 4)");
   txt("#motion-heading", "Moción completa", "Full motion");
@@ -3689,13 +3921,6 @@ byId("language-toggle").addEventListener("click", () => {
   byId("language-toggle").focus({ preventScroll: true });
 });
 
-window.addEventListener("beforeunload", (event) => {
-  if (hasRoundContent()) {
-    event.preventDefault();
-    event.returnValue = true;
-  }
-});
-
 for (const speaker of speakers) {
   const { id, role, team } = speaker;
   cards.set(id, createSpeaker(speaker));
@@ -3726,6 +3951,7 @@ function renderMotionImage() {
     if (hasImage) img.src = motionImage;
     else img.removeAttribute("src");
   }
+  scheduleLocalSave();
 }
 
 function handleMotionPaste(event) {
@@ -3886,7 +4112,127 @@ document.addEventListener("keydown", (event) => {
   event.preventDefault();
   moves[event.key]();
 });
+
+const localRoundKey = `debanote:round:v1:${location.pathname}`;
+function scheduleLocalSave() {
+  if (!localSaveReady) return;
+  clearTimeout(localSaveTimer);
+  localSaveTimer = setTimeout(persistLocalRound, 300);
+}
+
+function removeLocalRound() {
+  try { localStorage.removeItem(localRoundKey); } catch {}
+}
+
+function persistLocalRound() {
+  if (!localSaveReady) return;
+  if (!hasRoundContent()) { removeLocalRound(); return; }
+  const snapshot = {
+    version: 1,
+    language: lang,
+    motion: byId("motion").value,
+    motionImage,
+    labels,
+    labelColors: [...labelColors],
+    labelEmojis: [...labelEmojis],
+    userNamedLabels: [...userNamedLabels],
+    rankings,
+    speakers: Object.fromEntries([...cards].map(([id, card]) => [id, {
+      name: card.name.value, score: card.score.value, notes: card.notes.innerHTML
+    }])),
+    judges: judgePanels.map((judge) => ({ number: judge.number, name: judge.name, custom: judge.custom, ranks: judge.ranks })),
+    comparisonNotes: [...comparisonNotes].map(([pair, note]) => [pair.join("|"), note]),
+    clashDrafts: [...clashDrafts].map(([pair, drafts]) => [pair.join("|"), [...drafts]])
+  };
+  try {
+    localStorage.setItem(localRoundKey, JSON.stringify(snapshot));
+  } catch {
+    if (snapshot.motionImage) {
+      snapshot.motionImage = null;
+      try {
+        localStorage.setItem(localRoundKey, JSON.stringify(snapshot));
+        status(t("Notas guardadas localmente; la imagen de la moción es demasiado grande para la caché del navegador.", "Notes saved locally; the motion image is too large for browser storage."));
+        return;
+      } catch {}
+    }
+    status(t("No se pudo guardar la caché local. Exporta las notas en HTML.", "Local browser storage is full. Export the notes as HTML."));
+  }
+}
+
+function readLocalRound() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(localRoundKey) || "null");
+    return parsed?.version === 1 ? parsed : null;
+  } catch { return null; }
+}
+
+function restoreLocalRound(snapshot) {
+  if (!snapshot) return;
+  lang = snapshot.language === "en" ? "en" : "es";
+  labels = snapshot.labels && typeof snapshot.labels === "object" ? { ...snapshot.labels } : { ...defaultLabelNames[lang] };
+  labelColors.clear();
+  for (const [key, value] of snapshot.labelColors ?? Object.entries(defaultLabelColors)) labelColors.set(key, value);
+  labelEmojis.clear();
+  for (const [key, value] of snapshot.labelEmojis ?? Object.entries(defaultLabelEmojis)) labelEmojis.set(key, value);
+  userNamedLabels.clear();
+  for (const key of snapshot.userNamedLabels ?? []) userNamedLabels.add(key);
+
+  byId("motion").value = snapshot.motion ?? "";
+  byId("motion-full").value = snapshot.motion ?? "";
+  motionImage = snapshot.motionImage ?? null;
+  rankings.splice(0, rankings.length, ...(Array.isArray(snapshot.rankings) ? snapshot.rankings.slice(0, 4) : Array(4).fill(null)));
+  while (rankings.length < 4) rankings.push(null);
+  for (const [id, values] of Object.entries(snapshot.speakers ?? {})) {
+    const card = cards.get(id);
+    if (!card) continue;
+    card.name.value = values.name ?? "";
+    card.score.value = values.score ?? "";
+    card.notes.innerHTML = values.notes ?? "";
+    updateScore(card);
+  }
+
+  judgeStrip.replaceChildren();
+  judgePanels.length = 0;
+  const savedJudges = Array.isArray(snapshot.judges) ? snapshot.judges.slice(0, maxJudges) : [];
+  if (!savedJudges.length) addJudgePanel();
+  for (const saved of savedJudges) {
+    const preferred = Number(saved.number);
+    addJudgePanel(false, preferred >= 1 && preferred <= maxJudges ? preferred : null);
+    const judge = judgePanels[judgePanels.length - 1];
+    judge.field.value = saved.name ?? "";
+    judge.name = saved.name ?? "";
+    judge.custom = Boolean(saved.custom);
+    judge.ranks.splice(0, judge.ranks.length, ...(Array.isArray(saved.ranks) ? saved.ranks.slice(0, 4) : Array(4).fill(null)));
+    while (judge.ranks.length < 4) judge.ranks.push(null);
+    refreshJudgeLabels(judge);
+    judge.board.render();
+  }
+  addJudgeButton.disabled = judgePanels.length >= maxJudges;
+
+  comparisonNotes.clear();
+  const resolvePair = (key) => comparisons.find((pair) => pair.join("|") === key);
+  for (const [key, note] of snapshot.comparisonNotes ?? []) {
+    const pair = resolvePair(key);
+    if (pair) comparisonNotes.set(pair, note);
+  }
+  clashDrafts.clear();
+  for (const [key, drafts] of snapshot.clashDrafts ?? []) {
+    const pair = resolvePair(key);
+    if (pair) clashDrafts.set(pair, new Map(drafts));
+  }
+  applyLanguage(lang);
+  renderMotionImage();
+  updateRankings();
+}
+
 applyLanguage(lang);
+restoreLocalRound(readLocalRound());
+localSaveReady = true;
+document.addEventListener("input", scheduleLocalSave, true);
+document.addEventListener("change", scheduleLocalSave, true);
+const localNotesObserver = new MutationObserver(scheduleLocalSave);
+for (const card of cards.values()) localNotesObserver.observe(card.notes, { subtree:true, childList:true, characterData:true, attributes:true });
+window.addEventListener("pagehide", persistLocalRound);
 attachAppShell({
   home: byId("home"),
   homeButton: byId("home-button"),
